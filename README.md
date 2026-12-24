@@ -3,7 +3,7 @@
 Game kinh dị tâm lý góc nhìn bodycam, chạy ngay trên trình duyệt, dựa trên [SCP-087](https://scp-wiki.wikidot.com/scp-087).
 Bạn là D-7714, người của lần Thám hiểm IV mà hồ sơ gốc ghi [DỮ LIỆU BỊ XÓA].
 
-**Chơi: https://konnn04.github.io/scp-087-games/**
+**Chơi: https://konnn04.is-a.dev/scp-087-games/**
 
 ![Nhìn xuống cầu thang SCP-087 qua camera đeo người](docs/screenshot.jpg)
 
