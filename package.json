@@ -1,0 +1,21 @@
+{
+  "name": "document-087-iv",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "First-person bodycam horror based on SCP-087 (CC BY-SA 3.0)",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --serve",
+    "voices": "node tools/voices.mjs"
+  },
+  "dependencies": {
+    "three": "^0.184.0"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans-condensed": "^5.3.1",
+    "esbuild": "^0.28.2"
+  }
+}
