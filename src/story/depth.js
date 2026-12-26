@@ -19,9 +19,9 @@ export const depth = {
   floorPage(id, k, x, u, h = 0.012) { const o = paper(); o.children[0].rotation.x = -Math.PI / 2; this.g.well.onLanding(k, x, u, h, o.position); o.rotation.y = 0.5; this.g.well.addProp(k, o); this.pageUse(id, o.position.clone()); return o; },
   pageUse(id, pos, o = {}) { return this.use('u_read', pos, () => this.spawn(this.read(id)), { r: 1.7, dot: 0.86, page: id, ...o }); },
   async read(id) {
-    const g = this.g, p = g.player, was = p.frozen; p.frozen = true; g.audio.play('foam', { vol: 0.18, rate: 2.6, wet: 0.1 });
+    const g = this.g, p = g.player, was = p.frozen; p.frozen = true; g.audio.play('slap', { vol: 0.3, rate: 0.8, wet: 0.1 });
     g.collect(id); g.reading = id; g.ui.page(id); try { await this.until(() => !g.reading); } finally { g.ui.page(null); p.frozen = was; }
-    g.audio.play('foam', { vol: 0.12, rate: 3, wet: 0.1 });
+    g.audio.play('slap', { vol: 0.2, rate: 0.9, wet: 0.1 });
   },
 
   // ── PART III: the landing that repeats ──
@@ -73,7 +73,7 @@ export const depth = {
         // it cries only in bursts once it is close; that is when you may breathe
         if (sob > 0) { sob -= dt; if (sob <= 0) quiet = rnd(4.5, 6.5); } else if ((quiet -= dt) <= 0 && (near > 1.1 || linger)) { sob = near > 1.1 ? 2 : 3.4; a.play('sob', { pos: at.clone(), vol: 0.75, wet: 0.45, ref: 2 }); if (near < 1.1) { a.play('sob', { pos: at.clone(), vol: 0.7, wet: 0.4, ref: 2, delay: 1.7 }); g.ui.note('sobs', 3); } }
         for (const l of g.leds) { const v = Math.abs(l.userData.k + 0.11 - q) < 0.95 ? 0 : 1; if (l.userData.v !== v && !l.userData.dead) { l.userData.set(v); a.play('click', { pos: l.position, vol: 0.4, wet: 0.8 }); } }
-        const seen = near < 1.05 && D < 5; if (seen) { if (!f.visible) this.showFace(at, { self: 0.02 }); f.position.copy(at); look += ((D < 2.1 ? 1 : 0) - look) * (1 - Math.exp(-dt * 2.4)); const ah = this.path(q - side * 0.05, V()); ah.y = at.y; f.lookAt(ah.lerp(g.cam.position, look)); f.userData.u.uSelf.value = 0.03 + 0.24 * clamp(1.4 - D / 2.6); } else if (f.visible) this.hideFace();
+        const seen = near < 1.05 && D < 5; if (seen) { if (!f.visible) this.showFace(at, { self: 0.02, scale: 2 }); f.position.copy(at); look += ((D < 2.1 ? 1 : 0) - look) * (1 - Math.exp(-dt * 2.4)); const ah = this.path(q - side * 0.05, V()); ah.y = at.y; f.lookAt(ah.lerp(g.cam.position, look)); f.userData.u.uSelf.value = 0.03 + 0.24 * clamp(1.4 - D / 2.6); } else if (f.visible) this.hideFace();
         const mute = g.sob = sob > 0.15; g.passD = D; g.passNear = near; let hot = 0; if (g.lampOn && g.lampV > 0.1 && near < 1.15) hot += 1.7; if (p.realSpeed > 0.28 && D < 3.1 && !mute) hot += 1.4; if (!g.holding && D < 2.5 && same && !mute) hot += 1; if (flat < 0.4 && same && D < 1.2) hot += 9;
         heat = Math.max(0, heat + (hot ? hot * dt : -dt * 0.5)); a.level('screech', Math.min(0.25, heat * 0.22), 0.1); if (heat > 0.25) g.glitch = Math.max(g.glitch, heat * 0.4); g.stress = Math.max(g.stress, clamp(1.15 - near * 0.42)); tick?.({ near, dq, lt, D });
         return heat > limit ? { r: false } : dq < -1.7 ? { r: true } : 0;
@@ -141,15 +141,16 @@ export const depth = {
     const g = this.g, X = g.annex, a = g.audio, d = X.doors[116]; await this.wait(0.5); if (!d.to) return; d.slam = true; X.door(116, false); await this.wait(0.12); a.play('door', { pos: d.pos, vol: 0.8, wet: 0.4, rate: 1.5 }); g.player.jolt = 0.6; g.stress = 0.8; await this.wait(1.6); d.slam = false; a.play('exhale', { pos: V(-4.4, 0.3, -11), vol: 0.9, rate: 0.62, wet: 0.05 });
     this.use('u_open', d.pos, () => { X.door(116, true); a.play('creak', { pos: d.pos, vol: 0.6, wet: 0.25 }); const f = V(0, 1.5, -2.9); this.spawn((async () => { await this.until(() => !X.inRoom(116, g.player.pos)); this.showFace(f, { self: 0.02 }); const t = this.time; await this.until(() => (g.offAxis(f) < 0.6 && this.time - t > 0.4) || this.time - t > 9 || g.player.pos.z > -6.5); await this.wait(0.35); if (g.face.position.distanceTo(f) < 0.1) { this.hideFace(); a.play('click', { pos: f, vol: 0.4, wet: 0.6 }); } })()); }, { r: 1.6, dot: 0.6 });
   },
-  async monitors() { // it is only on the screens
-    const g = this.g, X = g.annex, a = g.audio, p = g.player, f = g.face, scr = V(4.35, 1.05, -7.4), looking = () => X.inRoom(115, p.pos) && g.offAxis(scr) < 0.62 && g.cam.position.distanceTo(scr) < 3.4; X.scr = 1; this.obj('o_mon'); await this.until(looking); await this.wait(1.8);
-    this.layer(f, 1); try {
+  async monitors() { // she is only on the screens
+    const g = this.g, X = g.annex, a = g.audio, p = g.player, w = g.ghost, scr = V(4.35, 1.05, -7.4), looking = () => X.inRoom(115, p.pos) && g.offAxis(scr) < 0.62 && g.cam.position.distanceTo(scr) < 3.4; X.scr = 1; this.obj('o_mon'); await this.until(looking); await this.wait(1.8);
+    const tape = (at, eye, glow = 0.3) => { w.position.copy(at); w.rotation.set(0, Math.atan2(eye.x - at.x, eye.z - at.z), 0.14); w.userData.glow(glow); w.visible = true; };
+    this.layer(w, 1); try {
       this.spawn((async () => { await this.until(() => { g.zoomT = looking() ? 1.7 : 1; return !X.scr && X.power === 0; }); g.zoomT = 1; })());
-      for (const [z, x] of [[-3.6, 0], [-6.0, 0.2], [-8.3, -0.05]]) { X.scr = 0.12; g.glitch = 0.2; a.level('stat', 0.12, 0.02); await this.wait(0.16); this.showFace(V(x, 1.52, z), { self: 0.16, scale: 1.6 }); f.lookAt(0.85, 2.3, -11.2); X.scr = 1; a.level('stat', 0, 0.1); const t = this.time; await this.until(() => looking() || this.time - t > 6); await this.wait(1.9); }
-      this.showFace(V(1.5, 1.5, -7.4), { self: 0.16, scale: 1.6 }); f.lookAt(4.7, 2.4, -9.0); a.play('step', { pos: V(1.3, 0, -7.4), vol: 0.9, rate: 0.72 }); a.play('step', { pos: V(1.4, 0, -7.4), vol: 0.9, rate: 0.72, delay: 0.14 }); a.play('step', { pos: V(1.5, 0, -7.4), vol: 0.9, rate: 0.72, delay: 0.28 }); g.stress = 0.9;
+      for (const [z, x] of [[-3.6, 0], [-6.0, 0.2], [-8.3, -0.05]]) { X.scr = 0.12; g.glitch = 0.2; a.level('stat', 0.12, 0.02); await this.wait(0.16); tape(V(x, 1.5, z), V(0.85, 2.3, -11.2)); X.scr = 1; a.level('stat', 0, 0.1); const t = this.time; await this.until(() => looking() || this.time - t > 6); await this.wait(1.9); }
+      tape(V(1.6, 1.5, -7.4), V(4.7, 2.4, -9.0)); a.play('step', { pos: V(1.3, 0, -7.4), vol: 0.9, rate: 0.72 }); a.play('step', { pos: V(1.4, 0, -7.4), vol: 0.9, rate: 0.72, delay: 0.14 }); a.play('step', { pos: V(1.5, 0, -7.4), vol: 0.9, rate: 0.72, delay: 0.28 }); g.stress = 0.9;
       { const t = this.time; await this.until(() => g.offAxis(V(1.5, 1.4, -7.4)) < 0.7 || this.time - t > 4.5); } await this.wait(0.7); a.play('inhale', { pos: p.pos.clone().add(V(0, 1.5, 0)).addScaledVector(p.forward, -0.4), vol: 1, rate: 0.6, wet: 0 });
-      f.position.set(4.3, 2.28, -8.7); f.scale.setScalar(1.2); f.lookAt(4.7, 2.45, -9.1); { const t = this.time; await this.until(() => looking() || this.time - t > 5); } await this.wait(0.9);
-    } finally { this.layer(f, 0); this.hideFace(); }
+      tape(V(4.2, 2.24, -8.62), V(4.75, 2.42, -9.15), 0.5); { const t = this.time; await this.until(() => looking() || this.time - t > 5); } await this.wait(0.9);
+    } finally { this.layer(w, 0); w.visible = false; w.userData.glow(0); }
     a.play('sting', { vol: 0.7, bus: 'scare' }); X.scr = 0; X.power = 0; g.stress = 1; p.jolt = 0.8; a.level('hum', 0, 0.05); await this.lampFail(1.4); await this.wait(1.8); X.power = 1; a.level('hum', 0.05, 0.5); a.play('buzz', { vol: 0.25 }); await this.wait(1.2);
   },
   async corridor(st) { // true = reached the exit

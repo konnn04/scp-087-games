@@ -21,40 +21,57 @@ const almond = (s, x, y, z, w, h, k) => { const o = (w * w - h * h) / (2 * h), r
 export function faceSdf() {
   const s = new Sdf(), c = [0.86, 0.82, 0.76], d = [0.5, 0.37, 0.35];
   s.ell(0, 0.034, -0.022, 0.073, 0.094, 0.09, c, 0);                // cranium
-  s.ell(0, -0.03, 0.012, 0.0585, 0.085, 0.063, c, 0.04);             // face
+  s.ell(0, -0.02, 0.008, 0.069, 0.083, 0.064, c, 0.04);              // face, too wide
   s.ell(0, -0.096, 0.032, 0.026, 0.02, 0.026, c, 0.04);              // chin
   for (const x of [-1, 1]) {
-    s.ell(x * 0.044, -0.02, 0.04, 0.021, 0.015, 0.02, c, 0.036);      // cheekbone
-    s.ell(x * 0.034, 0.036, 0.056, 0.024, 0.009, 0.012, c, 0.034);    // brow
-    s.ell(x * 0.032, 0.008, 0.097, 0.027, 0.019, 0.026, d, -0.026);   // orbit
-    s.ell(x * 0.052, -0.06, 0.07, 0.014, 0.03, 0.018, c, -0.04);      // cheek falls in
-    s.ell(x * 0.0315, 0.005, 0.0535, 0.0172, 0.0166, 0.0172, d, 0.009); // lids
+    s.ell(x * 0.046, -0.026, 0.044, 0.025, 0.017, 0.02, c, 0.036);    // cheekbone
+    s.ell(x * 0.04, 0.037, 0.054, 0.027, 0.009, 0.013, c, 0.034);     // brow
+    s.ell(x * 0.038, 0.01, 0.098, 0.027, 0.021, 0.03, d, -0.024);     // orbit
+    s.cap([x * 0.018, -0.008, 0.081], [x * 0.046, -0.036, 0.077], 0.0022, 0.0016, c, -0.014); // fold running down from the inner eye
+    s.ell(x * 0.054, -0.062, 0.076, 0.014, 0.026, 0.016, c, -0.04);   // cheek falls in
+    s.ell(x * 0.039, 0.005, 0.0485, 0.0205, 0.0172, 0.0176, d, 0.009); // lids
     s.ell(x * 0.0095, -0.031, 0.077, 0.0075, 0.0068, 0.009, c, 0.01); // closed nostril
   }
-  s.cap([0, 0.022, 0.065], [0, -0.026, 0.0875], 0.0058, 0.0088, c, 0.016);
+  s.cap([0, 0.026, 0.066], [0, -0.028, 0.0885], 0.0082, 0.0105, c, 0.015); // one long blunt ridge
   s.ell(0, -0.066, 0.052, 0.034, 0.026, 0.027, c, 0.036);            // teeth behind the skin
   s.ell(0, -0.0635, 0.0985, 0.024, 0.007, 0.0155, [0.78, 0.69, 0.64], -0.016); // the ghost of a mouth
-  for (const x of [-1, 1]) almond(s, x * 0.0315, 0.0048, 0.05, 0.0142, 0.0088, -0.0016);
+  for (const x of [-1, 1]) almond(s, x * 0.039, 0.0044, 0.045, 0.0165, 0.0084, -0.0016);
   return s;
 }
-let shroudT; export function makeFace({ relief = null, shroud = !relief } = {}) {
+// Painted light, in face space: the ridge of the nose, dim folded cheeks, sockets, and no edge. uOwn is how bright, the lamp only adds to it.
+const GLOOM = `varying vec3 vLp; uniform float uOwn;
+float gs(float a){ return exp(-a*a); }
+float gloom(vec3 p){ float x=abs(p.x), y=p.y;
+  float nose=gs(x/.0072)*smoothstep(.027,.004,y)*smoothstep(-.051,-.022,y)*(.33+.42*gs((y+.019)/.015));
+  float flank=.22*gs(x/.0165)*smoothstep(.02,-.006,y)*smoothstep(-.056,-.026,y);
+  float top=max(.005-.55*max(0.,x-.011),-.0145), under=smoothstep(top+.003,top-.005,y), a=x*.8+y*.6;
+  float cheek=smoothstep(.073,.022,x)*smoothstep(-.074,-.022,y)*(.15*under*(1.+.3*gs((a-.0105)/.0042)-.28*gs((a-.0035)/.0045)-.22*gs((a-.019)/.006))+.055*smoothstep(.0,-.007,y));
+  float brow=.055*gs((x-.041)/.014)*gs((y-.024)/.0055)+.065*gs(x/.028)*smoothstep(.052,.03,y)*smoothstep(.004,.026,y+.012*gs(x/.008))*(1.-.8*gs((x-.03)/.012)*gs((y-.018)/.012));
+  return (nose+flank+cheek+brow)*(1.-.85*gs(x/.021)*gs((y+.058)/.012)); }
+vec3 shade(vec3 lit,float g){ float l=dot(lit,vec3(.3,.59,.11)); g=pow(g,mix(1.,.8,smoothstep(1.,4.,distance(vWp,cameraPosition)))); return vec3(g*(uOwn+.3*l/(1.+l))); }\n`;
+const _v = new THREE.Vector3(); let shroudT; export function makeFace({ relief = null, shroud = !relief } = {}) {
   faceGeo ||= faceSdf().mesh([-0.09, -0.13, -0.05], [0.09, 0.14, 0.11], 0.0021, 3.2);
   const G = new THREE.Group();
   if (relief) { const m = new THREE.Mesh(faceGeo, relief); m.castShadow = m.receiveShadow = true; G.add(m); }
-  const skin = wellify(new THREE.MeshStandardMaterial({ ...skinTex(), vertexColors: true, color: 0xf4efe6, normalScale: new THREE.Vector2(0.28, 0.28) }), { key: 'face' });
-  const base = skin.onBeforeCompile; G.userData.u = { uSelf: { value: 0 } };
-  skin.onBeforeCompile = s => { base(s); s.uniforms.uSelf = G.userData.u.uSelf; s.vertexShader = 'varying vec3 vLp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLp=position;');
-    // back of the head dissolves; uSelf is a faint own visibility that ignores the well (used for distant sightings)
-    s.fragmentShader = 'varying vec3 vLp; uniform float uSelf;\n' + s.fragmentShader.replace('#include <opaque_fragment>', '{ float k=smoothstep(-.04,.022,vLp.z)*smoothstep(-.128,-.098,vLp.y); outgoingLight*=k; outgoingLight+=diffuseColor.rgb*uSelf*k*max(0.,normal.z)*(.35+.65*max(0.,normal.y+.4)); }\n#include <opaque_fragment>'); };
-  const eye = wellify(new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.09 }), { key: 'eye' }), eb = eye.onBeforeCompile;
-  eye.onBeforeCompile = s => { eb(s); s.uniforms.uSelf = G.userData.u.uSelf; s.fragmentShader = 'uniform float uSelf;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight+=vec3(1.2)*uSelf*max(0.,normal.z);\n#include <opaque_fragment>'); };
-  const lidMat = wellify(new THREE.MeshStandardMaterial({ color: 0xf4efe6, vertexColors: true, roughness: 0.5 }), { key: 'lid' });
-  if (!relief) { const m = new THREE.Mesh(faceGeo, skin); m.castShadow = true; G.add(m); }
-  const lids = [], eg = new THREE.SphereGeometry(0.0139, 32, 24), lg = new THREE.SphereGeometry(0.0148, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+  const u = G.userData.u = { uSelf: { value: 0 }, uOwn: { value: 0 } };
+  const mat = (o, key, paint) => { const m = wellify(new THREE.MeshStandardMaterial(o), { key: key + +shroud }), base = m.onBeforeCompile;
+    m.onBeforeCompile = s => { base(s); s.uniforms.uOwn = u.uOwn; s.vertexShader = 'varying vec3 vLp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLp=position;');
+      s.fragmentShader = s.fragmentShader.replace('void main() {', GLOOM + 'void main() {').replace('#include <opaque_fragment>', `{ float n=max(0.,normal.z); vec3 lit=outgoingLight; outgoingLight=shade(lit,${paint}); ${shroud ? '' : 'outgoingLight+=dot(lit,vec3(.3,.59,.11))*.3*n;'} }\n#include <opaque_fragment>`); }; return m; };
+  const skin = mat({ ...skinTex(), vertexColors: true, color: 0xf4efe6, normalScale: new THREE.Vector2(0.28, 0.28) }, 'face', 'gloom(vLp)*(.55+.45*n)*smoothstep(-.02,.03,vLp.z)');
+  const eye = mat({ color: 0x8f8f8b, roughness: 0.9 }, 'eye', '.15*n*n*n*smoothstep(-.75,.3,normal.y)*(1.+1.5*smoothstep(.9,2.6,distance(vWp,cameraPosition)))');
+  const lidMat = mat({ color: 0x3a3937, vertexColors: true, roughness: 0.9 }, 'lid', '.034*n*n');
+  // Its brightness is held against the exposure (userData.g), so the picture is the same with the lamp on, off or in your face
+  const glow = (r, sc, cam) => { const g = G.userData.g, d = G.getWorldPosition(_v).distanceTo(cam.position), near = 1 - THREE.MathUtils.smoothstep(d, 0.65, 1.2); let ae = 0.4; // seen by a CCTV camera: a few pixels, so strong
+    if (g && cam === g.cam) { if (r.getRenderTarget() === g.gfx.frz) g.ae = 1 - (g.lampV || 0) * (1 - Math.min(1, Math.max(0.13, Math.pow(d * 1.15 / 2.6, 1.5)))); ae = g.ae || 1; } // a frozen frame is held for seconds: stop down at once, as autoExp would
+    u.uOwn.value = 0.3 * Math.max(near, 1 - Math.exp(-12 * u.uSelf.value)) / Math.min(1, ae); };
+  if (!relief) { const m = new THREE.Mesh(faceGeo, skin); m.onBeforeRender = glow; G.add(m); }
+  const lids = [], eg = new THREE.SphereGeometry(0.0152, 32, 24), lg = new THREE.SphereGeometry(0.0161, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2);
   { const n = lg.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = 0.5; c[i * 3 + 1] = 0.38; c[i * 3 + 2] = 0.36; } lg.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-  for (const x of [-1, 1]) { const e = new THREE.Mesh(eg, eye); e.position.set(x * 0.0315, 0.005, 0.0535); const u = new THREE.Mesh(lg, relief || lidMat); u.position.copy(e.position); G.add(e, u); lids.push(u); }
+  for (const x of [-1, 1]) { const e = new THREE.Mesh(eg, eye); e.position.set(x * 0.039, 0.005, 0.0472); const u = new THREE.Mesh(lg, relief || lidMat); u.position.copy(e.position); if (!relief) e.onBeforeRender = u.onBeforeRender = glow; G.add(e, u); lids.push(u); }
   G.userData.blink = b => { for (const u of lids) u.rotation.x = -0.86 + b * 1.6; }; // 0 open, 1 shut
-  if (shroud) { shroudT ||= canvasTex(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 8, 64, 64, 64); r.addColorStop(0, 'rgba(0,0,0,.97)'); r.addColorStop(0.38, 'rgba(0,0,0,.9)'); r.addColorStop(0.7, 'rgba(0,0,0,.42)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); }); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: shroudT, transparent: true, depthWrite: false })); sp.scale.set(0.62, 0.86, 1); sp.position.set(0, -0.03, -0.06); G.add(sp); G.userData.shroud = sp; }
+  if (shroud) { // the dark thickens round it, with no edge to find
+    shroudT ||= canvasTex(256, 256, (g, w) => { const r = g.createRadialGradient(128, 128, 0, 128, 128, 128); for (let i = 0; i <= 24; i++) { const q = Math.max(0, i / 24 - 0.13) / 0.87; r.addColorStop(i / 24, `rgba(0,0,0,${(Math.pow(Math.cos(q * Math.PI / 2), 1.8)).toFixed(3)})`); } g.fillStyle = r; g.fillRect(0, 0, w, w); });
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: shroudT, transparent: true, depthWrite: false })); sp.scale.set(1.7, 1.9, 1); sp.position.set(0, -0.02, -0.06); G.add(sp); G.userData.shroud = sp; }
   G.userData.blink(0); G.scale.setScalar(1.12);
   return G;
 }

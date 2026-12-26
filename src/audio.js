@@ -8,9 +8,11 @@ const noise = s => mk(s, () => R() * 2 - 1);
 const norm = (x, p = 0.9) => { let m = 1e-6; for (const v of x) m = Math.max(m, Math.abs(v)); const g = p / m; for (let i = 0; i < x.length; i++) x[i] *= g; return x; };
 const modal = (s, parts, strike = 0.002) => mk(s, t => parts.reduce((a, [f, g, d]) => a + Math.sin(TAU * f * t) * g * Math.exp(-t * d), 0) * Math.min(1, t / strike));
 const sum = (...a) => { const n = Math.max(...a.map(x => x.length)), o = new Float32Array(n); for (const x of a) for (let i = 0; i < x.length; i++) o[i] += x[i]; return o; };
+const seam = (x, f) => { const n = x.length - f, o = x.slice(0, n); for (let i = 0; i < f; i++) { const k = i / f * Math.PI / 2; o[i] = x[i] * Math.sin(k) + x[n + i] * Math.cos(k); } return o; }; // the tail melts into the head: the loop has no edge
 const env = (x, f) => { for (let i = 0; i < x.length; i++) x[i] *= f(i / SR, i / x.length); return x; };
 const smooth = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+// fallback only: real CC0 recordings (assets/sfx, see CREDITS.md) replace every name they cover
 const SYNTH = {
   step: v => { const h = 0.9 + R() * 0.25, body = lp(env(noise(0.16), t => Math.exp(-t * 55)), 330 * h), heel = hp(env(noise(0.16), t => Math.exp(-t * 260)), 1500), grit = hp(env(noise(0.22), t => 0.16 * Math.exp(-Math.pow((t - 0.07) / 0.045, 2)) * (R() < 0.35 ? 1 : 0.15)), 2300), thud = mk(0.16, t => Math.sin(TAU * (78 * h) * t) * Math.exp(-t * 32) * 0.8); return norm(sum(env(body, () => 3.2), env(heel, () => 0.34), grit, thud), 0.8); },
   lino: () => { const a = lp(env(noise(0.14), t => Math.exp(-t * 70)), 700), b = hp(env(noise(0.05), t => Math.exp(-t * 300)), 2000); return norm(sum(env(a, () => 3), env(b, () => 0.3), mk(0.12, t => Math.sin(TAU * 105 * t) * Math.exp(-t * 45) * 0.6)), 0.7); },
@@ -44,14 +46,15 @@ const SYNTH = {
   drone: () => { // wind column of an endless shaft: no beginning, very low
     const n = 16, a = lp(lp(noise(n), 95), 130), b = reson(noise(n), 63, 5, 1), c = reson(noise(n), 117, 6, 0.4, b); const x = sum(env(a, t => 7 * (0.7 + 0.3 * Math.sin(TAU * t / 8))), env(c, () => 1.1)); const f = SR * 2; for (let i = 0; i < f; i++) { const k = i / f; x[i] = x[i] * k + x[x.length - f + i] * (1 - k); } return norm(x.slice(0, x.length - f), 0.8);
   },
-  shepard: () => { // falls forever and never arrives
-    const T = 28, V = 7; const ph = new Float64Array(V); return norm(mk(T, (t) => { let s = 0; for (let v = 0; v < V; v++) { const o = v + 1 - t / T, f = 27.5 * Math.pow(2, o), g = Math.exp(-Math.pow((o - 3.1) / 1.45, 2)); ph[v] += f / SR; s += (Math.sin(TAU * ph[v]) + 0.3 * Math.sin(TAU * ph[v] * 2.004)) * g; } return s; }), 0.8);
+  shepard: () => { // falls forever and never arrives. Bands of wind, not sines: a gliding sine reads as a beep
+    const T = 28, V = 6, f = SR, o = new Float32Array((T + 1) * SR); for (let v = 0; v < V; v++) { const a = reson(noise(T + 1), t => 27.5 * Math.pow(2, v + 1 - t / T), 9); for (let i = 0; i < o.length; i++) o[i] += a[i] * Math.exp(-Math.pow((v - 1.1 - i / SR / T) / 1.15, 2)); }
+    return norm(seam(o, f), 0.8);
   },
   piano: () => norm(sum(modal(3.4, [[311, 1, 1.5], [312.1, 0.7, 1.9], [622.6, 0.5, 2.4], [935, 0.24, 3.4], [1249, 0.12, 4.6], [1880, 0.05, 7]], 0.003), env(lp(noise(0.08), 900), t => 1.4 * Math.exp(-t * 60)))),
   ring: () => { const bell = [[1310, 1, 5], [1655, 0.9, 5.5], [2630, 0.4, 8], [3320, 0.3, 9]]; return norm(mk(2.2, t => { let s = 0; for (let i = 0; i < 24; i++) { const u = t - i * 0.052; if (u > 0 && u < 0.6) s += (i & 1 ? 0.85 : 1) * (Math.sin(TAU * bell[i & 1][0] * u) + 0.4 * Math.sin(TAU * bell[2 + (i & 1)][0] * u)) * Math.exp(-u * 11); } return s; }), 0.6); },
   hum: () => norm(mk(2, t => Math.sin(TAU * 100 * t) + 0.5 * Math.sin(TAU * 200 * t) + 0.28 * Math.sin(TAU * 400 * t) + 0.12 * Math.sin(TAU * 1500 * t)), 0.5),
 };
-const MULTI = { step: 7, lino: 5, sob: 4, knock: 3, crack: 2, inhale: 2, exhale: 2 };
+const MULTI = { step: 7, lino: 5, sob: 4, knock: 3, crack: 2, inhale: 2, exhale: 2 }, LOOP = ['drone', 'shepard', 'hum', 'stat', 'screech'];
 
 export class Audio {
   constructor(set) { this.set = set; this.buf = {}; this.voice = {}; this.stress = 0; this.cry = { on: false, dist: 1, rec: true, t: 2 }; this.mic = 0; this.muffle = 0; }
@@ -63,23 +66,27 @@ export class Audio {
     this.wet = c.createConvolver(); this.wetG = G(0.9, this.filt); this.wet.connect(this.wetG); this.send = G(1, this.wet);
     this.applyVolumes();
   }
-  async load(voiceData, progress) {
-    const names = Object.keys(SYNTH); let i = 0;
-    for (const n of names) { const cnt = MULTI[n] || 1; this.buf[n] = []; for (let v = 0; v < cnt; v++) this.buf[n].push(this.toBuf(SYNTH[n](v))); progress?.(++i / names.length * 0.5); await new Promise(r => setTimeout(r)); }
+  async load(voiceData, sfxData, progress) {
+    const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, names = Object.keys({ ...SYNTH, ...sfxData }); let i = 0;
+    await Promise.all(Object.keys(sfxData || {}).map(async n => { try { const b = await Promise.all(sfxData[n].map(d => this.ctx.decodeAudioData(b64(d)))); if (LOOP.includes(n)) b[0] = this.seamless(b[0]); this.buf[n] = b; } catch (e) { console.warn('sfx', n, e); } }));
+    for (const n of names) { progress?.(++i / names.length * 0.5); if (this.buf[n] || !SYNTH[n]) continue; const cnt = MULTI[n] || 1; this.buf[n] = []; for (let v = 0; v < cnt; v++) this.buf[n].push(this.toBuf(SYNTH[n](v))); await new Promise(r => setTimeout(r)); }
     // impulse response: concrete shaft, long and dark
     const T = 4.6, ir = this.ctx.createBuffer(2, T * SR, SR); for (let ch = 0; ch < 2; ch++) { const x = noise(T); let y = 0; for (let i = 0; i < x.length; i++) { const t = i / SR, a = 0.55 * Math.exp(-t * 1.6) + 0.045; y += a * (x[i] - y); x[i] = y * Math.exp(-t * 1.35) * (t < 0.012 ? 0.15 : 1); } for (const [d, g] of [[0.019, 0.8], [0.031, 0.6], [0.047, 0.55], [0.083, 0.4], [0.127, 0.3], [0.211, 0.22]]) x[(d + ch * 0.0037) * SR | 0] += g; ir.copyToChannel(norm(x, 0.7), ch); } { const o = new OfflineAudioContext(2, T * this.ctx.sampleRate, this.ctx.sampleRate), q = o.createBufferSource(); q.buffer = ir; q.connect(o.destination); q.start(); this.wet.buffer = await o.startRendering(); }
     const ids = Object.keys(voiceData); let k = 0;
-    await Promise.all(ids.map(async id => { const b = Uint8Array.from(atob(voiceData[id]), c => c.charCodeAt(0)); try { this.voice[id] = await this.ctx.decodeAudioData(b.buffer); } catch (e) { console.warn('voice', id, e); } progress?.(0.5 + ++k / ids.length * 0.5); }));
+    await Promise.all(ids.map(async id => { try { this.voice[id] = await this.ctx.decodeAudioData(b64(voiceData[id])); } catch (e) { console.warn('voice', id, e); } progress?.(0.5 + ++k / ids.length * 0.5); }));
     this.loops = {}; const loop = (n, bus) => { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.buf[n][0]; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(bus); s.start(); this.loops[n] = g.gain; return s; };
     loop('drone', this.amb); this.shep = loop('shepard', this.amb); loop('hum', this.amb); loop('stat', this.vox); loop('screech', this.scare);
   }
   toBuf(x) { const b = this.ctx.createBuffer(1, x.length, SR); b.copyToChannel(x, 0); return b; }
+  // mp3 pads both ends with silence: drop it, then crossfade
+  seamless(b) { const r = b.sampleRate, p = r * 0.06 | 0, x = seam(b.getChannelData(0).slice(p, -p), Math.min(r, b.length / 4) | 0), o = this.ctx.createBuffer(1, x.length, r); o.copyToChannel(x, 0); return o; }
   applyVolumes() { if (!this.ctx) return; const s = this.set; this.master.gain.value = s.master; this.sfx.gain.value = s.sfx; this.amb.gain.value = s.amb; this.vox.gain.value = s.voice; this.scare.gain.value = s.sfx * (s.softScare ? 0.45 : 1); }
   level(loop, v, t = 0.6) { const g = this.loops?.[loop]; if (g) g.setTargetAtTime(v, this.ctx.currentTime, t / 3); }
   // positional one-shot. wet = reverb send, bus = sfx|scare
+  // in a loop name take 0 is the loop, the others are its one-shots; the same take never comes twice in a row
   play(name, { pos, vol = 1, rate = 1, wet = 0.25, bus = 'sfx', delay = 0, lpf = 0, voice = false, hrtf = true, ref = 1.5 } = {}) {
     if (!this.ctx) return null; const c = this.ctx, src = c.createBufferSource(), set = voice ? [this.voice[name]] : this.buf[name]; if (!set || !set[0]) return null;
-    src.buffer = set[R() * set.length | 0]; src.playbackRate.value = rate; const g = c.createGain(); g.gain.value = vol; let n = src;
+    const lo = !voice && set.length > 1 && LOOP.includes(name) ? 1 : 0, n1 = set.length - lo; let k = R() * n1 | 0; if (n1 > 1 && k === set.last) k = (k + 1) % n1; set.last = k; src.buffer = set[k + lo]; src.playbackRate.value = rate; const g = c.createGain(); g.gain.value = vol; let n = src;
     if (lpf) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lpf; n.connect(f); n = f; }
     n.connect(g);
     if (pos) { const p = c.createPanner(); p.panningModel = hrtf ? 'HRTF' : 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1.1; const s = (a, v) => a ? a.value = v : 0; s(p.positionX, pos.x); s(p.positionY, pos.y); s(p.positionZ, pos.z); g.connect(p); p.connect(this[bus]); src.panner = p; } else g.connect(this[bus]);

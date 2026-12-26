@@ -16,7 +16,8 @@ Bạn là D-7714, người của lần Thám hiểm IV mà hồ sơ gốc ghi [D
 - 11 trang tài liệu ẩn, có trang mở ra kết thúc thứ tư
 - Tiếng Việt và tiếng Anh, đổi ở menu hoặc Cài đặt (giọng nói tiếng Anh)
 - 4 mức đồ họa, tự chọn theo GPU, chạy được trên GPU tích hợp
-- Hình khối, vật liệu và hiệu ứng âm thanh đều sinh bằng mã
+- Ma nữ dựng bằng Blender (`tools/ghost.py`), các hình khối và vật liệu còn lại sinh bằng mã
+- Hiệu ứng âm thanh từ bản thu thật
 
 ## Điều khiển
 
@@ -59,6 +60,7 @@ Mỗi lần đẩy lên `main`, GitHub Actions tự build và đưa bản mới 
 
 - **Mã nguồn:** [MIT](LICENSE).
 - **Cốt truyện, lời thoại và tài liệu trong game:** [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), vì phát triển từ "SCP-087" của Zaeyde và các tài liệu [#087-I](https://scp-wiki.wikidot.com/document-087-i), [#087-II](https://scp-wiki.wikidot.com/document-087-ii), [#087-III](https://scp-wiki.wikidot.com/document-087-iii) trên SCP Wiki. Giấy phép MIT không áp dụng cho phần này.
+- **Hiệu ứng âm thanh:** các bản thu CC0, nguồn từng file ghi trong [CREDITS.md](assets/sfx/CREDITS.md).
 - **Thư viện:** three.js (MIT), IBM Plex (SIL OFL). Giọng nói tạo bằng bộ tổng hợp giọng nói của Windows.
 
 Game do người hâm mộ làm, không chính thức, không liên kết với SCP Wiki.

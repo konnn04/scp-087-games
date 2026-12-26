@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Renderer } from './engine/renderer.js';
 import { lampCookie } from './engine/textures.js';
 import { Stairwell, Hallway, S, WELL, ledPuck } from './world/stairwell.js';
+import { makeGhost } from './world/ghost.js';
 import { makeFace, makePerson, makeLampHand, makeOpenHand, makeSitter, makeBlanket, makeChild } from './world/entities.js';
 import { Player } from './player.js';
 import { Audio } from './audio.js';
@@ -11,6 +12,7 @@ import { Director } from './story/director.js';
 import { setLang, T, lang } from './story/i18n.js';
 import { LINES } from './story/lines.js';
 import VOICES from 'virtual:voices';
+import SFX from 'virtual:sfx';
 import { gpuKind, gpuNotice } from './ui/gpu.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), KEY = 'doc087iv';
@@ -32,12 +34,12 @@ class Game {
     const tick = () => new Promise(r => setTimeout(r, 0)), P = f => this.ui.loading(f), tx = this.gfx.q.tex; P(0.02); await tick();
     this.audio.init(); this.well = new Stairwell(this.scene, tx); P(0.12); await tick(); this.hall = new Hallway(this.scene, Math.min(1024, tx), this.well.metalTex); P(0.2); await tick(); this.annex = new Annex(this.scene, this.hall, Math.min(1024, tx)); this.cctvInit(); await tick();
     this.face = makeFace(); this.scene.add(this.face); P(0.27); await tick(); this.people = { hale: makePerson('hale') }; P(0.34); await tick(); this.people.tech = makePerson('tech'); P(0.4); await tick();
-    for (const f of [makeSitter, makeBlanket, makeChild]) { f(); await tick(); } P(0.48);
+    for (const f of [makeSitter, makeBlanket, makeChild]) { f(); await tick(); } this.ghost = makeGhost(); this.scene.add(this.ghost); await tick(); P(0.48);
     this.hall.group.add(this.people.hale, this.people.tech); this.anim = []; this.hands(); this.lighting(); await tick();
-    await this.audio.load(VOICES, f => P(0.5 + f * 0.45));
+    await this.audio.load(VOICES, SFX, f => P(0.5 + f * 0.45));
     // warm up every shader once so nothing hitches at the wrong moment
-    const pre = [makeSitter(), makeBlanket(), makeChild(), ledPuck()]; pre.forEach(o => { o.position.set(0, 0, -8); this.scene.add(o); }); pre[2].userData.face.visible = true; this.face.visible = true; this.face.position.set(0, 1, -8); this.well.update(0); this.hall.level = 1; this.cam.position.set(0, 1.5, -3); this.cam.lookAt(0, 1, -8); this.gfx.r.compile(this.scene, this.cam); this.gfx.render(this.scene, this.cam); this.cam.lookAt(0, 0, 3); this.gfx.render(this.scene, this.cam);
-    pre.forEach(o => this.scene.remove(o)); pre[2].userData.face.visible = false; this.face.visible = false; this.annex.group.visible = true; this.hall.group.visible = false; this.annex.scr = 1; this.cam.position.set(0, 1.5, -3); this.cam.lookAt(2, 1, -8); this.gfx.r.compile(this.scene, this.cam); this.gfx.render(this.scene, this.cam); this.annex.restore(); this.annex.reset(); this.hall.group.visible = true; P(1); await tick();
+    const pre = [makeSitter(), makeBlanket(), makeChild(), ledPuck()]; pre.forEach(o => { o.position.set(0, 0, -8); this.scene.add(o); }); pre[2].userData.face.visible = true; this.face.visible = this.ghost.visible = true; this.face.position.set(0, 1, -8); this.ghost.position.set(0, 1, -9); this.well.update(0); this.hall.level = 1; this.cam.position.set(0, 1.5, -3); this.cam.lookAt(0, 1, -8); this.gfx.r.compile(this.scene, this.cam); this.gfx.render(this.scene, this.cam); this.cam.lookAt(0, 0, 3); this.gfx.render(this.scene, this.cam);
+    pre.forEach(o => this.scene.remove(o)); pre[2].userData.face.visible = false; this.face.visible = this.ghost.visible = false; this.annex.group.visible = true; this.hall.group.visible = false; this.annex.scr = 1; this.cam.position.set(0, 1.5, -3); this.cam.lookAt(2, 1, -8); this.gfx.r.compile(this.scene, this.cam); this.gfx.render(this.scene, this.cam); this.annex.restore(); this.annex.reset(); this.hall.group.visible = true; P(1); await tick();
   }
   hands() {
     this.lampHand = makeLampHand(); this.lampHand.visible = false; this.scene.add(this.lampHand); this.hand = makeOpenHand(); this.hand.visible = false; this.scene.add(this.hand); this.handPuck = ledPuck(); this.handPuck.visible = false; this.scene.add(this.handPuck);
@@ -56,7 +58,7 @@ class Game {
   }
   // two security cameras that render to the monitors in B-115
   cctvInit() { this.cc = [[0.85, 2.3, -11.2, 0, 1.25, -5.5], [4.75, 2.42, -9.15, 1.6, 1.25, -7.3]].map((v, i) => { const c = new THREE.PerspectiveCamera(i ? 60 : 46, 4 / 3, 0.05, 30); c.position.set(v[0], v[1], v[2]); c.lookAt(v[3], v[4], v[5]); c.layers.enable(1); const rt = new THREE.WebGLRenderTarget(288, 216, { type: THREE.HalfFloatType }); this.annex.screens[i].material.uniforms.uMap.value = rt.texture; return { c, rt }; }); }
-  cctvDraw() { if (!this.cctv || !this.annexOn || !this.annex.inRoom(115, this.player.pos)) return; this.ccN = (this.ccN || 0) + 1; if (this.ccN % 5) return; const v = this.cc[(this.ccN / 5 | 0) % 2], r = this.gfx.r, sh = r.shadowMap.autoUpdate, sc = this.annex.screens, h = [this.lampHand, this.hand, this.dust], on = h.map(o => o.visible); r.shadowMap.autoUpdate = false; h.forEach(o => { o.visible = false; }); sc.forEach(s => { s.visible = false; }); r.setRenderTarget(v.rt); r.render(this.scene, v.c); r.setRenderTarget(null); sc.forEach(s => { s.visible = true; }); h.forEach((o, i) => { o.visible = on[i]; }); r.shadowMap.autoUpdate = sh; }
+  cctvDraw() { if (!this.cctv || !this.annexOn || !this.annex.inRoom(115, this.player.pos)) return; this.ccN = (this.ccN || 0) + 1; if (this.ccN % 5) return; const v = this.cc[(this.ccN / 5 | 0) % 2], r = this.gfx.r, sh = r.shadowMap.autoUpdate, sc = this.annex.screens, h = [this.lampHand, this.hand, this.dust, this.face.userData.shroud], on = h.map(o => o.visible); r.shadowMap.autoUpdate = false; h.forEach(o => { o.visible = false; }); sc.forEach(s => { s.visible = false; }); r.setRenderTarget(v.rt); r.render(this.scene, v.c); r.setRenderTarget(null); sc.forEach(s => { s.visible = true; }); h.forEach((o, i) => { o.visible = on[i]; }); r.shadowMap.autoUpdate = sh; }
   // ── input ──
   input() {
     const M = { KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', ShiftLeft: 'run', ShiftRight: 'run', Space: 'hold', KeyX: 'cut' }, K = this.player.keys;
@@ -105,7 +107,7 @@ class Game {
   hint() { }
   // ── session ──
   reset(part) {
-    this.dir.time = this.dir.time || 0; this.uses = []; this.glimpses = []; this.gl = null; this.nearFace = false; this.fillBoost = 0; this.busy = false; this.handA = null; this.chase = null; this.ledSnap = null; this.frozenFeed = false; this.gfx.u.uFreeze.value = 0; this.face.visible = false; this.tunnelT = 0; this.crt = 0; this.wetAt = null; this.wetSteps = 0; this.sig = 4; this.dispFn = null; this.lampDim = false; this.echo = 0; this.nag = false; this.muf = 0; this.audio.muffle = 0; this.slit.visible = false; this.slitShadow = 0; this.zoomT = 1; this.holeGlow.visible = false; this.knockVol = 1; this.anim = []; this.cam.zoom = 1; this.maxProg = 0; this.reading = null; this.rep = null; this.airOn = this.lingering = this.holding = false; this.breath = 1; this.canCut = false; this.cutT = 0; this.cctv = false; this.dir.dressed = {}; this.dir.layer(this.face, 0); if (this.annexOn) { this.annexOn = false; this.annex.restore(); this.dir.litter?.forEach(o => this.annex.group.remove(o)); this.audio.level('hum', 0, 0.2); } this.lampPower = 1; this.lampLock = false;
+    this.dir.time = this.dir.time || 0; this.uses = []; this.glimpses = []; this.gl = null; this.nearFace = false; this.fillBoost = 0; this.busy = false; this.handA = null; this.chase = null; this.ledSnap = null; this.frozenFeed = false; this.gfx.u.uFreeze.value = 0; this.face.visible = this.ghost.visible = false; this.tunnelT = 0; this.crt = 0; this.wetAt = null; this.wetSteps = 0; this.sig = 4; this.dispFn = null; this.lampDim = false; this.echo = 0; this.nag = false; this.muf = 0; this.audio.muffle = 0; this.slit.visible = false; this.slitShadow = 0; this.zoomT = 1; this.holeGlow.visible = false; this.knockVol = 1; this.anim = []; this.cam.zoom = 1; this.maxProg = 0; this.reading = null; this.rep = null; this.airOn = this.lingering = this.holding = false; this.breath = 1; this.canCut = false; this.cutT = 0; this.cctv = false; this.dir.dressed = {}; this.dir.layer(this.face, 0); if (this.annexOn) { this.annexOn = false; this.annex.restore(); this.dir.litter?.forEach(o => this.annex.group.remove(o)); this.audio.level('hum', 0, 0.2); } this.lampPower = 1; this.lampLock = false;
     const p = this.player; Object.assign(p, { gate: null, gateUp: null, annex: null, limit: null, hole: -1, blocks: [], bodies: [], cine: null, frozen: false, speedMul: 1, canRun: true, autoLook: null, autoCrouch: 0, wantCrouch: false });
     if (part === 0 || part > 2 || !this.flow) { this.leds.forEach(l => this.scene.remove(l)); this.leds = []; this.ledSkip.clear(); this.well.clear(); this.flags = {}; } this.flow = true;
     if (part === 0) { this.clock = 14 * 3600 + 131; this.tableLamp.visible = this.tablePack.visible = true; this.hasLamp = this.lampOn = false; p.teleport('hall', 0, 0, -14.4, Math.PI); } else { this.tableLamp.visible = this.tablePack.visible = false; }
@@ -185,7 +187,7 @@ class Game {
 }
 
 let g; try { g = new Game(); } catch (e) { document.getElementById('ui').innerHTML = ''; gpuNotice('none'); throw e; } g.mx = g.my = 0; addEventListener('mousemove', e => { g.mx += ((e.clientX / innerWidth - 0.5) * 2 - g.mx) * 0.06; g.my += ((e.clientY / innerHeight - 0.5) * 2 - g.my) * 0.06; });
-g.player.onStep = (stairs, foot) => { const a = g.audio, pos = g.player.pos.clone().add(V(foot * 0.1, 0.05, 0)), hall = g.player.zone === 'hall'; a.play(hall ? 'lino' : 'step', { pos, vol: hall ? 0.34 : 0.42, wet: hall ? 0.05 : 0.42, rate: 0.95 + Math.random() * 0.1 }); if (g.wetSteps > 0) { g.wetSteps--; a.play('foam', { pos, vol: 0.05 * g.wetSteps, rate: 4.5, wet: 0.1 }); } a.mic = Math.max(a.mic, 0.32); };
+g.player.onStep = (stairs, foot) => { const a = g.audio, pos = g.player.pos.clone().add(V(foot * 0.1, 0.05, 0)), hall = g.player.zone === 'hall'; a.play(hall ? 'lino' : 'step', { pos, vol: hall ? 0.34 : 0.42, wet: hall ? 0.05 : 0.42, rate: 0.95 + Math.random() * 0.1 }); if (g.wetSteps > 0) { g.wetSteps--; a.play('step', { pos, vol: 0.22 * g.wetSteps, rate: 1.5, wet: 0.1, lpf: 900 }); } a.mic = Math.max(a.mic, 0.32); };
 g.ui.boot(async () => { try { await g.load(); g.last = performance.now(); requestAnimationFrame(t => g.loop(t)); g.toMenu(); const dbg = new URLSearchParams(location.search); if (dbg.has('part')) g.start(+dbg.get('part')); } catch (e) { console.error(e); g.ui.fail(e); } });
 { // the integrated-GPU tip shows once; the software-rendering warning shows until it is fixed
   const name = new URLSearchParams(location.search).get('gpu') || g.gfx.gpu, kind = gpuKind(name);

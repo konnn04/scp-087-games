@@ -41,7 +41,7 @@ export class Director {
   lampSet(on, silent) { const g = this.g; if (g.lampOn === on) return; g.lampOn = on; if (!silent) g.audio.play('click', { vol: 0.5, wet: 0.2 }); }
   async lampFail(d = 1, back = true) { const g = this.g; g.lampLock = true; g.audio.play('stat', { vol: 0.25, wet: 0 }); for (let i = 0; i < 4; i++) { g.lampPower = Math.random() * 0.6; await this.wait(rnd(0.03, 0.09)); } g.lampPower = 0; await this.wait(d); if (back) { for (let i = 0; i < 5; i++) { g.lampPower = Math.random(); await this.wait(rnd(0.03, 0.08)); } g.lampPower = 1; } g.lampLock = false; }
   async glitch(v, d) { const g = this.g; g.glitch = Math.max(g.glitch, v); g.audio.level('stat', v * 0.35, 0.02); await this.wait(d); g.audio.level('stat', 0, 0.1); }
-  showFace(pos, { self = 0, blink = 0, scale = 1.12 } = {}) { const f = this.g.face; this.g.gl = null; f.position.copy(pos); f.visible = true; f.scale.setScalar(scale); f.userData.u.uSelf.value = self; f.userData.blink(blink); f.lookAt(this.g.cam.position); return f; }
+  showFace(pos, { self = 0, blink = 0, scale } = {}) { const f = this.g.face; scale ??= pos.distanceTo(this.g.cam.position) < 0.6 ? 1.5 : 1.75; f.userData.g = this.g; this.g.gl = null; f.position.copy(pos); f.visible = true; f.scale.setScalar(scale); f.userData.shroud.scale.set(1.9 / scale, 2.1 / scale, 1); f.userData.u.uSelf.value = self; f.userData.blink(blink); f.lookAt(this.g.cam.position); return f; }
   hideFace() { this.g.face.visible = false; }
   async gap(mins, offset, extra = 0, hold = false) { // jump cut in a long recording
     const g = this.g, p = g.player; p.frozen = true; g.ui.objective(null); await this.glitch(0.8, 0.25); g.fade = 1; g.fadeT = 1; g.clock += mins * 60 + extra; g.dispOff = offset; g.ui.gap(mins); 
@@ -148,6 +148,19 @@ export class Director {
     a.play('screech', { vol: 0.55, bus: 'scare', wet: 0.2, rate: 1.1 }); p.jolt = 1; this.spawn(this.glitch(0.7, 0.5)); await this.wait(0.22); g.lampPower = 0; this.hideFace(); p.limit = null; await this.lampFail(2.4); g.stress = 1; await this.wait(1.5); await this.say('c09'); this.obj('o_cont'); g.nag = true; g.stressBase = 0.38; g.addGlimpse('corner', 14); g.addGlimpse('behind', 15); await this.reach(15); await this.wait(1.8); await this.gap(16, 38, 0, true);
   }
   dist(o) { return o.position.distanceTo(this.g.cam.position); }
+  // She is already at arm's length when the camera comes round: one still beat, the lunge, then the picture sticks on her.
+  async ghostScare(d) {
+    const g = this.g, a = g.audio, G = g.ghost, c = g.cam.position, yaw = Math.atan2(-d.x, -d.z), s = this.time; this.hideFace(); G.visible = true; g.stress = 1; g.stats.heart = 187; g.sig = 4; a.level('drone', 0, 0.05); a.level('shepard', 0, 0.05);
+    const pose = (r, roll, y, glow) => { G.position.copy(c).addScaledVector(d, r); G.position.y += y; G.rotation.set(0, yaw, roll); G.userData.glow(glow); };
+    let hit = false; await this.until(() => {
+      const t = this.time - s, j = Math.sin(t * 71) * 0.012 + Math.sin(t * 113) * 0.008;
+      g.lampPower = t < 0.42 ? 0.35 + 0.3 * Math.random() : 0.1 + 0.12 * Math.random(); if (t < 0.42) { pose(0.95, 0.16, -0.03, 0.05 + 0.05 * (Math.sin(t * 60) > 0)); return false; }
+      if (!hit) { hit = true; g.ae = 0.6; g.zoomT = 1.38; g.glitch = 0.3; g.player.jolt = 1; a.play('thump', { vol: 1, bus: 'scare' }); if (!a.play('scream', { vol: 1, wet: 0.12, bus: 'scare' })) a.level('screech', 0.85, 0.02); else a.level('screech', 0.3, 0.02); }
+      const q = clamp((t - 0.42) / 0.13), e = 1 - (1 - q) ** 3, z = clamp((t - 0.6) / 1.1); pose(0.95 - 0.53 * e - 0.10 * z + j, 0.16 + 0.12 * e + j * 5, -0.03 + 0.06 * e + j, 0.12 + 0.62 * e * (Math.sin(t * 47) > -0.75 ? 1 : 0.35)); g.ae = 0.6; return t > 1.75;
+    });
+    pose(0.31, 0.3, 0.04, 0.7); await this.wait(0.04); g.stillNow('ghost', true, G.position); g.gfx.freeze(g.scene, g.cam); g.frozenFeed = true; g.glitch = 0.5; a.level('screech', 0.5, 0.02); await this.wait(0.9);
+    a.level('screech', 0.12, 0.1); g.gfx.u.uFreeze.value = 0; g.frozenFeed = false; g.zoomT = 1; G.visible = false; G.userData.glow(0); g.lampPower = 1;
+  }
   async blink(s = 1) { const f = this.g.face, t = this.time, d = 0.26 / s; await this.until(() => { const q = (this.time - t) / d; f.userData.blink(q < 0.5 ? q * 2 : Math.max(0, 2 - q * 2)); return q >= 1; }); }
   dread() { // the lamp was not supposed to be on
     const g = this.g, a = g.audio; this.spawn((async () => { const d = g.cam.getWorldDirection(V()); d.y *= 0.3; d.normalize(); const pos = g.cam.position.clone().addScaledVector(d, 0.44).add(V(0.02, -0.03, 0)); this.showFace(pos); g.ae = 0.3; g.cam.zoom = g.zoomT = 1.45; a.play('screech', { vol: 0.9, bus: 'scare' }); a.play('thump', { vol: 1, bus: 'scare' }); g.stress = 1; g.player.jolt = 1.6; g.glitch = 0.55; await this.wait(0.36); g.lampPower = 0; this.hideFace(); g.zoomT = 1; await this.lampFail(1.6); })());
@@ -168,9 +181,9 @@ export class Director {
     const sit = makeSitter(); w.onLanding(18, 0.05, 1.12, 0, sit.position); sit.rotation.y = w.yaw(18) + Math.PI + 0.25; w.addProp(18, sit); g.anim.push(sit); p.blocks = [{ k: 18, x: 0.05, u: 1.12, r: 0.62 }]; g.ledSkip.add(18); const sp = sit.position.clone().add(V(0, 0.62, 0)); a.cry.on = false; a.level('shepard', 0.02, 2);
     this.obj(null); await this.until(() => this.prog() >= 17.45); p.gate = k => k === 18; await this.say('e03'); this.obj('o_talk'); await this.used('u_talk', sp, { r: 2.4, dot: 0.6 }); p.autoCrouch = 1; const Z = (id) => this.say(id, { pos: sp, wet: 0.08, vol: 1.5, ref: 1.6 }); await Z('z01'); let c = await this.choice(['c_real', 'c_long'], 8); await Z('z02'); await Z('z03'); await Z('z04'); await this.wait(0.8); await Z('z05'); c = await this.choice(['c_who', 'c_come'], 8); await Z('z06'); await this.wait(1.1); p.autoCrouch = 0;
     g.sig = 4; this.spawn(this.glitch(0.35, 0.3)); await this.say('e04'); g.sig = 0; await this.say('e05'); g.sig = 4; await this.wait(0.5); await Z('z07'); this.spawn(this.say('e06')); this.obj('o_up'); g.stressBase = 0.75; a.level('drone', 0.15, 1);
-    // ── it has been there the whole time ──
+    // ── she got up without a sound ──
     const up = () => Math.cos(p.camY - (Player.downYaw(17) + Math.PI)) ; { const t = this.time; await this.until(() => up() > 0.45 || (p.zone === 'F') || this.time - t > 14); }
-    p.vY = p.vP = 0; p.aimY = p.camY; p.aimP = p.camP; const d = g.cam.getWorldDirection(V()); this.showFace(g.cam.position.clone().addScaledVector(d, 0.42)); g.face.lookAt(g.cam.position); g.ae = 0.5; g.cam.zoom = g.zoomT = 1.75; g.cam.updateProjectionMatrix(); p.frozen = true; a.play('thump', { vol: 1, bus: 'scare' }); await this.wait(0.05); g.gfx.freeze(g.scene, g.cam); g.frozenFeed = true; a.level('screech', 0.85, 0.02); g.glitch = 0.35; g.stats.heart = 187; await this.wait(3.6); a.level('screech', 0.12, 0.1); g.gfx.u.uFreeze.value = 0; g.frozenFeed = false; g.cam.zoom = g.zoomT = 1; g.cam.updateProjectionMatrix(); this.hideFace(); w.removeProp(sit); p.blocks = []; const bl = makeBlanket(); w.onLanding(18, 0.05, 1.0, 0, bl.position); w.addProp(18, bl);
+    p.vY = p.vP = 0; p.aimY = p.camY; p.aimP = p.camP; const d = g.cam.getWorldDirection(V()); p.frozen = true; sit.visible = false; await this.ghostScare(d); w.removeProp(sit); p.blocks = []; const bl = makeBlanket(); w.onLanding(18, 0.05, 1.0, 0, bl.position); w.addProp(18, bl);
     await this.chase();
   }
   async chase() {
@@ -190,7 +203,7 @@ export class Director {
     p.cine = c => { const t = this.time - t0, q = ss(0, 1.5, t); c.position.lerpVectors(c0, land, q); c.position.y += Math.sin(clamp(t / 1.5) * Math.PI) * 0.25 + Math.abs(Math.sin(t * 9)) * 0.10 * (1 - q); c.rotation.set(r0.x + (0.06 - r0.x) * q + Math.sin(t * 11) * 0.7 * (1 - q) * Math.min(1, t * 3), r0.y + (yaw - r0.y) * q + Math.sin(t * 7) * 0.5 * (1 - q) * Math.min(1, t * 3), 1.42 * q + Math.sin(t * 8) * 0.9 * (1 - q) * Math.min(1, t * 3), 'YXZ'); if (t > 1.5) { c.position.y += Math.sin(t * 1.4) * 0.003; } };
     await this.wait(1.5); p.jolt = 1; g.glitch = 0.6; a.level('screech', 0.03, 0.3); a.level('shepard', 0, 1); a.cry.dist = 0.05; a.cry.t = 0.4; g.lampPower = 0.35; g.stressBase = 0.55; g.tunnelT = 0.35; if (!g.ledAt(k)) this.led(k, -0.5, 1.2, true); await this.wait(6.2); a.cry.on = false; await this.wait(3.4);
     // it comes to look
-    { const dir = V(0, 0, -1).applyEuler(g.cam.rotation), up = V(0, 1, 0), tg = g.cam.position.clone().addScaledVector(dir, 0.46).add(V(0, 0.05, 0)), st = tg.clone().add(V(0, 0.62, 0)).addScaledVector(dir, 0.25); this.showFace(st, { self: 0.02 }); g.zoomT = 1.55; const s = this.time; a.play('crack', { pos: tg, vol: 0.8, wet: 0.2 }); await this.until(() => { const t = (this.time - s) / 3.4; g.face.position.lerpVectors(st, tg, ss(0, 1, t)); g.face.lookAt(g.cam.position); g.face.rotateZ(0.9 * ss(0.1, 1, t)); return t >= 1; }); await this.wait(1.5); g.gfx.freeze(g.scene, g.cam); g.frozenFeed = true; a.level('screech', 0.7, 0.02); g.glitch = 0.8; await this.wait(0.7); }
+    { const dir = V(0, 0, -1).applyEuler(g.cam.rotation), up = V(0, 1, 0), tg = g.cam.position.clone().addScaledVector(dir, 0.46).add(V(0, 0.05, 0)), st = tg.clone().add(V(0, 0.62, 0)).addScaledVector(dir, 0.25); this.showFace(st, { self: 0.02, scale: 1.5 }); g.zoomT = 1.55; const s = this.time; a.play('crack', { pos: tg, vol: 0.8, wet: 0.2 }); await this.until(() => { const t = (this.time - s) / 3.4; g.face.position.lerpVectors(st, tg, ss(0, 1, t)); g.face.lookAt(g.cam.position); g.face.rotateZ(0.9 * ss(0.1, 1, t)); return t >= 1; }); await this.wait(1.5); g.gfx.freeze(g.scene, g.cam); g.frozenFeed = true; a.level('screech', 0.7, 0.02); g.glitch = 0.8; await this.wait(0.7); }
     a.level('screech', 0, 0.01); g.fade = g.fadeT = 1; g.frozenFeed = false; g.gfx.u.uFreeze.value = 0; this.hideFace(); g.tunnelT = 0; await this.wait(1.6);
   }
 
