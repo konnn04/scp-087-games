@@ -47,6 +47,8 @@ const SYNTH = {
   shepard: () => { // falls forever and never arrives
     const T = 28, V = 7; const ph = new Float64Array(V); return norm(mk(T, (t) => { let s = 0; for (let v = 0; v < V; v++) { const o = v + 1 - t / T, f = 27.5 * Math.pow(2, o), g = Math.exp(-Math.pow((o - 3.1) / 1.45, 2)); ph[v] += f / SR; s += (Math.sin(TAU * ph[v]) + 0.3 * Math.sin(TAU * ph[v] * 2.004)) * g; } return s; }), 0.8);
   },
+  piano: () => norm(sum(modal(3.4, [[311, 1, 1.5], [312.1, 0.7, 1.9], [622.6, 0.5, 2.4], [935, 0.24, 3.4], [1249, 0.12, 4.6], [1880, 0.05, 7]], 0.003), env(lp(noise(0.08), 900), t => 1.4 * Math.exp(-t * 60)))),
+  ring: () => { const bell = [[1310, 1, 5], [1655, 0.9, 5.5], [2630, 0.4, 8], [3320, 0.3, 9]]; return norm(mk(2.2, t => { let s = 0; for (let i = 0; i < 24; i++) { const u = t - i * 0.052; if (u > 0 && u < 0.6) s += (i & 1 ? 0.85 : 1) * (Math.sin(TAU * bell[i & 1][0] * u) + 0.4 * Math.sin(TAU * bell[2 + (i & 1)][0] * u)) * Math.exp(-u * 11); } return s; }), 0.6); },
   hum: () => norm(mk(2, t => Math.sin(TAU * 100 * t) + 0.5 * Math.sin(TAU * 200 * t) + 0.28 * Math.sin(TAU * 400 * t) + 0.12 * Math.sin(TAU * 1500 * t)), 0.5),
 };
 const MULTI = { step: 7, lino: 5, sob: 4, knock: 3, crack: 2, inhale: 2, exhale: 2 };

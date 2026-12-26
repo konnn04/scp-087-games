@@ -29,14 +29,14 @@ float wn(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mi
   return m;
 }
 
-class Geo {
+export class Geo {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
   v(x, y, z, nx, ny, nz, u, v, a) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.c.push(a, a, a); return this.p.length / 3 - 1; }
   // grid patch: f(s,t)->[x,y,z,nx,ny,nz,u,v,ao]; flip sets winding
   grid(ns, nt, f, flip) { const b = this.p.length / 3; for (let t = 0; t <= nt; t++) for (let s = 0; s <= ns; s++) this.v(...f(s / ns, t / nt)); for (let t = 0; t < nt; t++) for (let s = 0; s < ns; s++) { const a = b + t * (ns + 1) + s, c = a + 1, d = a + ns + 1, e = d + 1; flip ? this.i.push(a, d, c, c, d, e) : this.i.push(a, c, d, c, e, d); } }
   done() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); return g; }
 }
-const ao = (...ds) => ds.reduce((a, d) => a * (1 - 0.62 * Math.exp(-Math.max(0, d) / 0.13)), 1);
+export const ao = (...ds) => ds.reduce((a, d) => a * (1 - 0.62 * Math.exp(-Math.max(0, d) / 0.13)), 1);
 const UV = 0.55; // texture repeats per metre
 
 function landing(g, y, z0, { hole, ceilHole, wall = true, door = false } = {}) {
@@ -152,7 +152,8 @@ export function ledPuck() {
   const G = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.018, 24).rotateX(Math.PI / 2), wellify(new THREE.MeshStandardMaterial({ color: 0xb9bcbd, roughness: 0.5 }), { key: 'l' }));
   const lens = new THREE.Mesh(new THREE.SphereGeometry(0.03, 20, 10, 0, 7, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.4), new THREE.MeshBasicMaterial({ color: 0x222222 })); lens.position.z = 0.008;
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: 0xcfe3ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 })); halo.scale.setScalar(0.42); halo.position.z = 0.05;
-  G.add(body, lens, halo); G.userData.set = v => { G.userData.v = v; lens.material.color.setRGB(0.1 + v * 3.2, 0.1 + v * 3.6, 0.1 + v * 4.2); halo.material.opacity = 0.3 * v; };
+  G.add(body, lens, halo); let tr = 0.76, tg = 0.86, tb = 1; G.userData.set = v => { G.userData.v = v; lens.material.color.setRGB(0.1 + v * 4.2 * tr, 0.1 + v * 4.2 * tg, 0.1 + v * 4.2 * tb); halo.material.opacity = 0.3 * v; };
+  G.userData.tint = (r, g, b) => { tr = r; tg = g; tb = b; G.userData.hue = new THREE.Color(r, g, b); halo.material.color.setRGB(r, g, b); G.userData.set(G.userData.v); };
   G.userData.set(0); return G;
 }
 let _halo; const haloTex = () => _halo ||= canvasTex(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.2, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });

@@ -53,7 +53,36 @@ export const LINES = {
   b08: ['doc', 'Your heart rate has doubled. Did you see something?', 'Nhịp tim của bạn vừa tăng gấp đôi. Bạn có thấy gì không?'],
   b09: ['doc', 'There is nothing on our footage. Please continue.', 'Không có gì trên hình ảnh của chúng tôi. Mời đi tiếp.'],
 
-  // ── PART III ───────────────────────────────────────────────
+  // ── PART III: the landing that repeats ─────────────────────
+  d01: ['doc', 'Stop there. That is landing thirty three. You passed landing thirty three four minutes ago.', 'Dừng lại đó. Đây là chiếu nghỉ ba mươi ba. Bạn đã đi qua chiếu nghỉ ba mươi ba từ bốn phút trước.'],
+  d02: ['doc', 'Look at it carefully. The number. The notice. The light. The chair, and what is on it. The drain. Remember all of it.', 'Hãy nhìn thật kỹ. Con số. Tấm biển. Chiếc đèn. Cái ghế và thứ nằm trên ghế. Nắp cống. Ghi nhớ tất cả.'],
+  d03: ['doc', 'If the next one is exactly the same, go down. If anything is different, turn around and go back up. Do not accept a wrong one.', 'Nếu cái tiếp theo giống hệt, hãy đi xuống. Nếu có bất cứ thứ gì khác, hãy quay lại và đi lên. Đừng chấp nhận một cái sai.'],
+  d04: ['doc', 'Good. Again.', 'Tốt. Làm lại.'],
+  d05: ['doc', 'No. That was not the same landing. Start again.', 'Không. Đó không phải cùng một chiếu nghỉ. Làm lại từ đầu.'],
+  d06: ['doc', 'Nothing had changed on that one. Start again.', 'Chiếu nghỉ đó không có gì thay đổi. Làm lại từ đầu.'],
+  d07: ['fake', 'This one is correct. Please continue down.', 'Cái này đúng rồi. Mời đi tiếp xuống.'],
+  d08: ['doc', 'Who told you that one was correct?', 'Ai nói với bạn là cái đó đúng?'],
+  d09: ['doc', 'Thirty four. Telemetry is moving again. Whatever that was, it let you through.', 'Ba mươi bốn. Số liệu lại nhúc nhích rồi. Dù đó là thứ gì, nó đã để bạn đi qua.'],
+  d10: ['doc', 'Good. It is running out of mistakes.', 'Tốt. Nó sắp hết lỗi để mắc rồi.'],
+
+  // ── PART V: dead air ───────────────────────────────────────
+  g01: ['fake', 'You are doing very well. Please continue down.', 'Bạn đang làm rất tốt. Mời đi tiếp xuống.'],
+  g02: ['fake', 'Turn your lamp on. We cannot see you.', 'Bật đèn lên. Chúng tôi không nhìn thấy bạn.'],
+  g03: ['fake', 'You have stopped breathing. Are you all right?', 'Bạn vừa ngừng thở. Bạn có ổn không?'],
+  g04: ['fake', 'There is no door on this landing.', 'Không có cánh cửa nào trên chiếu nghỉ này.'],
+  g05: ['fake', 'There you are.', 'Bạn đây rồi.'],
+
+  // ── PART VI: B-113 ─────────────────────────────────────────
+  j01: ['fake', 'Seven seven one four. You are not on the plan. Return to the stairs.', '7714. Vị trí của bạn không có trên sơ đồ. Hãy quay lại cầu thang.'],
+  j02: ['fake', 'Room one one five is not part of this exploration.', 'Phòng 115 không thuộc cuộc thám hiểm này.'],
+  j03: ['fake', 'Leave it running.', 'Cứ để nó chạy.'],
+  j04: ['hale', 'Hello? Who is this? This phone has been dead for years.', 'Alô? Ai đấy? Cái điện thoại này hỏng từ mấy năm nay rồi.'],
+  j05: ['hale', 'Seven seven one four? No. No, the doc lost you at fifty one. He has been calling you for two hours. So who have you been.', '7714? Không. Không, bác sĩ mất liên lạc với bạn từ tầng năm mươi mốt. Ông ấy gọi bạn suốt hai tiếng rồi. Vậy bạn đã.'],
+  j06: ['hale', 'I am still at the door. You hear me? I am not going anywhere.', 'Tôi vẫn ở cửa đây. Nghe không? Tôi không đi đâu hết.'],
+  j07: ['fake', 'The machine was a courtesy. Please continue down.', 'Cái máy đó chỉ là phép lịch sự thôi. Mời đi tiếp xuống.'],
+  j08: ['fake', 'Leave the camera on.', 'Cứ để camera bật.'],
+
+  // ── PART IV: fifty-one ─────────────────────────────────────
   c01: ['doc', 'This is as far as the first subject went. Examine the wall.', 'Đối tượng đầu tiên chỉ xuống được tới đây. Hãy kiểm tra bức tường.'],
   c02: ['doc', 'He saw a face at the bottom of this flight. It was looking at him.', 'Anh ta đã thấy một khuôn mặt ở cuối nhịp này. Nó đang nhìn anh ta.'],
   c03: ['doc', 'Turn off your lamp. We need to listen. Do not turn it on until I tell you.', 'Tắt đèn đi. Chúng tôi cần lắng nghe. Đừng bật lại cho tới khi tôi yêu cầu.'],
@@ -90,6 +119,13 @@ export const LINES = {
   f07: ['doc', 'Step away from the door.', 'Tránh xa cánh cửa ra.'],
   f08: ['hale', 'I said I would open it.', 'Tôi đã hứa là tôi sẽ mở mà.'],
   f09: ['doc', 'Get the foam.', 'Mang tấm xốp cách âm tới đây.'],
+  // ── THE RECORDING ENDS ─────────────────────────────────────
+  k01: ['child', 'Where are you?', 'Bạn đâu rồi?'],
+  k02: ['child', 'I cannot see you.', 'Tôi không thấy bạn.'],
+  k03: ['hale', 'Four knocks. That is my signal. Doc, that is my signal.', 'Bốn tiếng gõ. Đúng tín hiệu của tôi. Bác sĩ, đúng tín hiệu của tôi rồi.'],
+  k04: ['doc', 'I have no picture. I cannot tell you what is out there.', 'Tôi không có hình. Tôi không thể nói cho anh biết ngoài đó là thứ gì.'],
+  k05: ['hale', 'Good.', 'Tốt.'],
+  k06: ['hale', 'Hey. Hey, I have got you. Do not look back. Come on. Up.', 'Này. Này, tôi giữ được bạn rồi. Đừng nhìn lại. Nào. Đứng dậy.'],
   h01: ['child', 'Help. Please. Help.', 'Cứu. Làm ơn. Cứu với.'],
   h02: ['doc', 'It is not looking at the subject.', 'Nó không nhìn đối tượng.'],
   h03: ['doc', 'Who else is watching this?', 'Còn ai khác đang xem đoạn này?'],

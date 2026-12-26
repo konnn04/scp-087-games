@@ -4,6 +4,7 @@ import { Player } from '../player.js';
 import { makeFace, makeSitter, makeBlanket, makeChild } from '../world/entities.js';
 import { LINES } from './lines.js';
 import { T } from './i18n.js';
+import { depth, CUT } from './depth.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 export const ABORT = Symbol('abort');
@@ -35,16 +36,16 @@ export class Director {
   obj(k) { this.g.ui.objective(k); this.g.objKey = k; }
   prog() { const p = this.g.player; if (p.zone === 'hall') return -1; if (p.zone === 'L') return p.k; const t = p.k & 1 ? p.pos.z : S.L - p.pos.z; return p.k - 1 + clamp(t / S.L, 0.001, 0.999); }
   reach(k) { return this.until(() => this.prog() >= k); }
-  use(label, pos, fn, { r = 1.75, dot = 0.72, once = true, k } = {}) { const it = { label, pos, r, dot, fn: () => { if (once) this.g.unuse(it); fn(); } }; this.g.uses.push(it); return it; }
+  use(label, pos, fn, { r = 1.75, dot = 0.72, once = true, when, page } = {}) { const it = { label, pos, r, dot, when, page, fn: () => { if (once) this.g.unuse(it); fn(); } }; this.g.uses.push(it); return it; }
   used(label, pos, o) { let d = false; this.use(label, pos, () => { d = true; }, o); return this.until(() => d); }
   lampSet(on, silent) { const g = this.g; if (g.lampOn === on) return; g.lampOn = on; if (!silent) g.audio.play('click', { vol: 0.5, wet: 0.2 }); }
   async lampFail(d = 1, back = true) { const g = this.g; g.lampLock = true; g.audio.play('stat', { vol: 0.25, wet: 0 }); for (let i = 0; i < 4; i++) { g.lampPower = Math.random() * 0.6; await this.wait(rnd(0.03, 0.09)); } g.lampPower = 0; await this.wait(d); if (back) { for (let i = 0; i < 5; i++) { g.lampPower = Math.random(); await this.wait(rnd(0.03, 0.08)); } g.lampPower = 1; } g.lampLock = false; }
   async glitch(v, d) { const g = this.g; g.glitch = Math.max(g.glitch, v); g.audio.level('stat', v * 0.35, 0.02); await this.wait(d); g.audio.level('stat', 0, 0.1); }
   showFace(pos, { self = 0, blink = 0, scale = 1.12 } = {}) { const f = this.g.face; this.g.gl = null; f.position.copy(pos); f.visible = true; f.scale.setScalar(scale); f.userData.u.uSelf.value = self; f.userData.blink(blink); f.lookAt(this.g.cam.position); return f; }
   hideFace() { this.g.face.visible = false; }
-  async gap(mins, offset, extra = 0) { // jump cut in a long recording
+  async gap(mins, offset, extra = 0, hold = false) { // jump cut in a long recording
     const g = this.g, p = g.player; p.frozen = true; g.ui.objective(null); await this.glitch(0.8, 0.25); g.fade = 1; g.fadeT = 1; g.clock += mins * 60 + extra; g.dispOff = offset; g.ui.gap(mins); 
-    for (let i = 0; i < 9; i++) { g.audio.play('step', { vol: 0.24 - i * 0.012, wet: 0.5, delay: i * 0.33 }); } await this.wait(4.2); g.ui.gap(null); g.fadeT = 0; await this.glitch(0.5, 0.2); p.frozen = false;
+    for (let i = 0; i < 9; i++) { g.audio.play('step', { vol: 0.24 - i * 0.012, wet: 0.5, delay: i * 0.33 }); } await this.wait(4.2); g.ui.gap(null); if (hold) return; /* the next part starts somewhere else and fades in itself */ g.fadeT = 0; await this.glitch(0.5, 0.2); p.frozen = false;
   }
   led(k, x, h, on = true, u) { // puck on the landing wall
     const st = this.g.well, o = ledPuck(), uu = u ?? Math.sqrt(Math.max(0, S.R * S.R - x * x)) - 0.012; st.onLanding(k, x, uu, h, o.position); const c = st.onLanding(k, 0, 0, h); o.lookAt(c); o.userData.set(on ? 1 : 0); st.addProp(k, o); this.g.leds.push(o); return o;
@@ -54,7 +55,7 @@ export class Director {
   // ── chapters ──
   async play(part) {
     this.abort(); const run = this.run, g = this.g; this.talking = false; this.ending = null;
-    try { for (let p = part; p <= 5; p++) { g.reset(p); g.save(p); await this['part' + p](); if (this.ending) break; if (run !== this.run) return; } if (run === this.run) g.finish(this.ending); }
+    try { for (let p = part; p <= 8; p++) { g.reset(p); g.save(p); await this['part' + p](); if (this.ending) break; if (run !== this.run) return; } if (run === this.run) g.finish(this.ending); }
     catch (e) { if (e !== ABORT) { console.error(e); } }
   }
 
@@ -71,6 +72,7 @@ export class Director {
     const t0 = this.time, eye = 1.56; p.cine = (c) => { const t = this.time - t0, j = Math.exp(-t * 0.5); c.position.set(0.02 + Math.sin(t * 1.7) * 0.012 * (1 + j), eye + Math.sin(t * 2.3) * 0.01 + Math.sin(t * 9) * 0.006 * j, -14.34 + Math.sin(t * 1.1) * 0.02); c.rotation.set(0.03 + Math.sin(t * 2.9) * 0.05 * j + Math.sin(t * 11) * 0.012 * j, Math.PI + Math.sin(t * 1.9) * 0.07 * j, 0.32 * Math.exp(-t * 0.8) + Math.sin(t * 2.4) * 0.05 * j, 'YXZ'); };
     a.noBreath = false; g.fadeT = 0; g.fillBoost = 1.1; a.play('click', { vol: 0.7, wet: 0 }); this.spawn(this.glitch(0.7, 0.3)); a.play('slap', { vol: 0.5, delay: 0.5, wet: 0 }); a.play('slap', { vol: 0.35, delay: 1.1, wet: 0 }); g.ui.hud(true);
     await this.say('p04', { pos: V(0, 1.6, -13.7), wet: 0.1 }); await this.say('p05', { pos: V(0, 1.6, -13.7), wet: 0.1 });
+    this.pageUse('n1', V(1.24, 1.55, -4.6), { dot: 0.9 });
     // she steps aside
     { const s = this.time; await this.until(() => { const t = clamp((this.time - s) / 1.8), e = ss(0, 1, t); tech.position.set(-0.8 * e, Math.abs(Math.sin(t * Math.PI * 3)) * 0.012, -13.72 - 0.5 * e); tech.rotation.y = Math.PI + 1.2 * e; return t >= 1; }); }
     p.bodies = [hale.position, tech.position]; p.cine = null; g.fillBoost = 0; p.frozen = false; p.camY = p.aimY = Math.PI; this.spawn((async () => { await this.say('p03'); await this.say('p06'); })()); this.obj('o_walk'); g.ui.keys(true);
@@ -91,7 +93,7 @@ export class Director {
     const g = this.g, p = g.player, a = g.audio; g.ui.hud(true); g.fadeT = 0; p.frozen = false; p.cine = null; g.hasLamp = true; g.lampOn = true; g.lampPower = 1; g.lampLock = false; g.ledOK = true; g.dispOff = off; g.hall.level = 0; g.hall.door.rotation.y = 0; g.hall.foam.visible = true; p.doorOpen = false; a.noBreath = false; a.level('drone', 0.4, 2); if (p.zone === 'hall' || Math.round(this.prog()) !== k) p.teleport('L', k, k & 1 ? -0.6 : 0.6, 0.45, Player.downYaw(k)); g.nag = true;
   }
   async part1() {
-    const g = this.g, p = g.player, a = g.audio; this.startWell(0, 0); g.pack = Math.max(g.pack, 20); g.ledOK = false; g.nag = false; p.gate = k => (k === 0 && !g.flags.shone) || (k === 1 && !g.flags.l1);
+    const g = this.g, p = g.player, a = g.audio; this.startWell(0, 0); this.wallPage('n2', 3, -0.75); g.pack = Math.max(g.pack, 20); g.ledOK = false; g.nag = false; p.gate = k => (k === 0 && !g.flags.shone) || (k === 1 && !g.flags.l1);
     a.level('shepard', 0.012, 8); this.obj('o_shine'); this.spawn(this.say('a01')); await this.until(() => Math.cos(p.camY) < -0.6 && p.camP < 0.05 && !this.talking && this.time > 2); await this.wait(0.8);
     let c = await this.choice(['c_nine', 'c_nob', 'c_out'], 12); g.flags.shone = true; if (c === 2) { g.stats.refuse++; await this.say('a03'); } else await this.say('a02');
     this.obj('o_l1'); g.nag = true;
@@ -113,7 +115,7 @@ export class Director {
 
   async part2() { // k 8..13 shown as 17..22
     const g = this.g, p = g.player, a = g.audio, w = g.well; if (this.prog() < 7) p.teleport('L', 7, -0.6, 0.45, Player.downYaw(7)); this.startWell(7, 9); g.pack = Math.min(g.pack || 14, 14); a.cry.on = true; a.cry.rec = true; a.cry.dist = 1; g.stressBase = 0.16; a.level('shepard', 0.035, 6); g.echo = 0.5; p.gate = k => (k === 8 && !g.flags.stain) || (k === 9 && !g.flags.old) || (k === 12 && !g.flags.wall); g.ledSkip.add(12);
-    const rel = makeFace({ relief: w.concrete }); this.face2wall(12, rel, 0.02, S.R - 0.01, 1.5); rel.userData.blink(1); rel.scale.setScalar(1.34); w.addProp(12, rel); const pd = puddle(); w.onLanding(8, -0.15, 0.85, 0.004, pd.position); w.addProp(8, pd); g.wetAt = { k: 8, x: -0.15, u: 0.85, r: 0.45 }; w.variant(11, { steps: 14 });
+    const rel = makeFace({ relief: w.concrete }); this.face2wall(12, rel, 0.02, S.R - 0.01, 1.5); rel.userData.blink(1); rel.scale.setScalar(1.34); w.addProp(12, rel); const pd = puddle(); w.onLanding(8, -0.15, 0.85, 0.004, pd.position); w.addProp(8, pd); g.wetAt = { k: 8, x: -0.15, u: 0.85, r: 0.45 }; w.variant(11, { steps: 14 }); this.wallPage('n3', 10, 0.8);
     this.obj('o_down'); await this.reach(8); await this.wait(0.8); g.nag = false; this.obj('o_stain'); this.spawn(this.say('b01')); await this.used('u_look', pd.position.clone(), { r: 2, dot: 0.6 }); p.autoCrouch = 1; await this.until(() => !this.talking); await this.wait(0.8); let c = await this.choice(['c_rust', 'c_wet'], 9); p.autoCrouch = 0; await this.say('b02'); await this.say('b03'); g.flags.stain = true; this.obj('o_down'); g.nag = true;
     // someone else's light, dark, at exactly the place you would have chosen
     const old = this.led(9, 0.35, 1.45, false); g.ledSkip.add(9); await this.reach(9); this.obj('o_old'); await this.used('u_ledon', old.position.clone(), { r: 1.9 }); await g.handTo(old.position, 'press'); g.flags.old = true; old.userData.set(1); a.play('click', { pos: old.position, vol: 0.5 }); await this.say('b04'); this.obj('o_down'); g.pack++; g.addGlimpse('corner', 9);
@@ -124,10 +126,10 @@ export class Director {
     await this.reach(12); this.obj('o_led'); g.ledSkip.delete(12); g.ledSnap = { k: 12, x: 0.27, h: 1.56 }; await this.until(() => g.ledAt(12)); g.ledSnap = null; p.gate = null; g.flags.wall = true; g.nag = false;
     // the light comes on fifteen centimetres from it
     const f0 = g.cam.getWorldDirection(V()); const near = p.pos.distanceTo(rel.position.clone().setY(p.pos.y)) < 1.7; if (near) { g.tug = { pos: rel.position.clone(), k: 7, t: this.time + 3.4 }; } g.lampLock = true; const wl = g.ledAt(12); if (wl) wl.userData.rake = 1; { const rp = rel.getWorldPosition(V()); if (g.offAxis(rp) < 0.6) g.stillNow('wall', false, rp); } await this.wait(0.5); a.play('stat', { vol: 0.2, wet: 0 }); for (const v of [0.4, 0.05, 0.6, 0]) { g.lampPower = v; await this.wait(0.07); } g.zoomT = 2.1; await this.wait(1.45); for (let i = 0; i <= 10; i++) { rel.userData.blink(1 - i / 10); await this.wait(0.035); } a.play('inhale', { pos: rel.position, vol: 1.3, wet: 0.1, rate: 0.7 }); await this.wait(0.8); a.play('sting', { vol: 0.85, bus: 'scare', wet: 0.4 }); p.jolt = 1.2; g.stress = 1; this.spawn(this.lampFail(1.5)); g.ledAt(12)?.userData.set(0); g.zoomT = 1; w.removeProp(rel); await this.wait(2.3); g.ledAt(12)?.userData.set(1);
-    await this.wait(1.2); await this.say('b08'); c = await this.choice(['c_yes', 'c_no'], 9); await this.say('b09'); this.obj('o_cont'); g.nag = true; g.addGlimpse('behind', 13); await this.reach(12.9); await this.wait(0.2); await this.gap(22, 38);
+    await this.wait(1.2); await this.say('b08'); c = await this.choice(['c_yes', 'c_no'], 9); await this.say('b09'); this.obj('o_cont'); g.nag = true; g.addGlimpse('behind', 13); await this.reach(12.9); await this.wait(0.2); await this.gap(22, 9, 0, true);
   }
-  async part3() { // k 13 = 51
-    const g = this.g, p = g.player, a = g.audio, w = g.well; if (this.prog() < 12.5) p.teleport('L', 13, -0.6, 0.6, Math.PI); this.startWell(13, 38); g.pack = Math.min(g.pack || 11, 11); a.cry.on = true; a.cry.dist = 1; g.stressBase = 0.26; a.level('shepard', 0.055, 6); g.nag = false; g.echo = 0.6; w.variant(14, { smashed: true });
+  async part4() { // k 13 = 51
+    const g = this.g, p = g.player, a = g.audio, w = g.well; p.teleport('L', 13, -0.6, 0.6, Math.PI); this.startWell(13, 38); g.pack = Math.min(g.pack || 11, 11); a.cry.on = true; a.cry.dist = 1; g.stressBase = 0.26; a.level('shepard', 0.055, 6); g.nag = false; g.echo = 0.6; w.variant(14, { smashed: true }); this.wallPage('n5', 14, 0.7);
     const go = gouge(); w.onLanding(13, 0, 0, 0, go.position); go.rotation.y = w.yaw(13); w.addProp(13, go); const gp = w.onLanding(13, 0, S.R - 0.05, 1.38); g.ledSkip.add(13); p.gate = k => k === 13 && !g.flags.fifty;
     await this.wait(1); this.obj('o_wall'); this.spawn(this.say('c01')); await this.used('u_touch', gp, { r: 1.9 }); await this.until(() => !this.talking); await g.handTo(gp, 'touch'); let c = await this.choice(['c_glass', 'c_none'], 8); await this.say('c02'); await this.wait(0.6);
     // ── the dark ──
@@ -143,7 +145,7 @@ export class Director {
     await this.until(() => g.seen(g.face.position) && this.dist(g.face) < 5.4 && (p.zone === 'F' || Math.abs(g.offAxis(g.face.position)) < 0.35)); g.stillNow('open', true); a.play('sting', { vol: 0.32, rate: 0.6, wet: 0.8, bus: 'scare' }); a.level('shepard', 0.09, 3); g.stress = 0.95; g.stressBase = 0.7; await this.wait(1.6); await this.say('c07'); await this.choice(['c_mov', 'c_none'], 7); this.obj('o_app'); await this.say('c08');
     { const t = this.time; let bl = false; await this.until(() => { if (!bl && this.time - t > 5) { bl = true; this.spawn(this.blink(1)); } return this.dist(g.face) < 2.35 || this.prog() < 12.6; }); }
     await this.blink(1.4); { const s = this.time, o = g.face.position.clone(), d = g.cam.position.clone().sub(o).normalize().multiplyScalar(0.5); a.play('crack', { pos: o, vol: 1.1, wet: 0.4 }); await this.until(() => { const t = clamp((this.time - s) / 0.09); g.face.position.copy(o).addScaledVector(d, t); return t >= 1; }); }
-    a.play('screech', { vol: 0.55, bus: 'scare', wet: 0.2, rate: 1.1 }); p.jolt = 1; this.spawn(this.glitch(0.7, 0.5)); await this.wait(0.22); g.lampPower = 0; this.hideFace(); p.limit = null; await this.lampFail(2.4); g.stress = 1; await this.wait(1.5); await this.say('c09'); this.obj('o_cont'); g.nag = true; g.stressBase = 0.38; g.addGlimpse('corner', 14); g.addGlimpse('behind', 15); await this.reach(15); await this.wait(1.8); await this.gap(40, 73);
+    a.play('screech', { vol: 0.55, bus: 'scare', wet: 0.2, rate: 1.1 }); p.jolt = 1; this.spawn(this.glitch(0.7, 0.5)); await this.wait(0.22); g.lampPower = 0; this.hideFace(); p.limit = null; await this.lampFail(2.4); g.stress = 1; await this.wait(1.5); await this.say('c09'); this.obj('o_cont'); g.nag = true; g.stressBase = 0.38; g.addGlimpse('corner', 14); g.addGlimpse('behind', 15); await this.reach(15); await this.wait(1.8); await this.gap(16, 38, 0, true);
   }
   dist(o) { return o.position.distanceTo(this.g.cam.position); }
   async blink(s = 1) { const f = this.g.face, t = this.time, d = 0.26 / s; await this.until(() => { const q = (this.time - t) / d; f.userData.blink(q < 0.5 ? q * 2 : Math.max(0, 2 - q * 2)); return q >= 1; }); }
@@ -151,9 +153,9 @@ export class Director {
     const g = this.g, a = g.audio; this.spawn((async () => { const d = g.cam.getWorldDirection(V()); d.y *= 0.3; d.normalize(); const pos = g.cam.position.clone().addScaledVector(d, 0.44).add(V(0.02, -0.03, 0)); this.showFace(pos); g.ae = 0.3; g.cam.zoom = g.zoomT = 1.45; a.play('screech', { vol: 0.9, bus: 'scare' }); a.play('thump', { vol: 1, bus: 'scare' }); g.stress = 1; g.player.jolt = 1.6; g.glitch = 0.55; await this.wait(0.36); g.lampPower = 0; this.hideFace(); g.zoomT = 1; await this.lampFail(1.6); })());
   }
 
-  async part4() { // k 16 = 89
-    const g = this.g, p = g.player, a = g.audio, w = g.well; if (this.prog() < 14.5) p.teleport('L', 15, -0.6, 0.45, Player.downYaw(15)); this.startWell(15, 73); g.sig = 0; g.pack = Math.min(g.pack || 9, 9); a.cry.on = true; a.cry.dist = 0.95; g.stressBase = 0.34; a.level('shepard', 0.06, 6); g.echo = 1; g.nag = false;
-    w.variant(16, { hole: true, ceilHole: true }); p.hole = 16; g.ledSkip.add(16); this.obj('o_down'); await this.reach(16); p.gate = k => k === 16 && !g.flags.hole; await this.wait(0.7); const hc = w.onLanding(16, 0, S.HOLE.u, 0);
+  async part7() { // k 16 = 89
+    const g = this.g, p = g.player, a = g.audio, w = g.well; p.teleport('L', 15, -0.6, 0.45, Player.downYaw(15)); this.startWell(15, 73); g.sig = 0; g.pack = Math.min(g.pack || 9, 9); a.cry.on = true; a.cry.dist = 0.95; g.stressBase = 0.34; a.level('shepard', 0.06, 6); g.echo = 1; g.nag = false;
+    w.variant(16, { hole: true, ceilHole: true }); p.hole = 16; g.ledSkip.add(16); this.obj('o_down'); this.spawn((async () => { await this.wait(1.5); await this.say('j07'); })()); await this.reach(16); p.gate = k => k === 16 && !g.flags.hole; await this.wait(0.7); const hc = w.onLanding(16, 0, S.HOLE.u, 0);
     this.spawn(this.say('e01')); this.obj('o_drop'); await this.used('u_drop', hc.clone(), { r: 2.1, dot: 0.6 }); g.pack--; const L = ledPuck(); L.userData.set(1); L.position.copy(hc).add(V(0, 0.9, 0)); g.scene.add(L); g.leds.push(L); L.userData.k = 16; L.userData.free = true; a.play('click', { vol: 0.4 }); this.obj(null); p.autoLook = hc.clone().add(V(0, -1, 0));
     { let v = 0, s = this.time; await this.until(() => { v += 9.8 * g.dt * 0.55; L.position.y -= v * g.dt; L.rotation.x += g.dt * 5; L.rotation.z += g.dt * 3; return this.time - s > 1.7; }); } L.visible = false; L.userData.set(0); await this.wait(2.4);
     // four seconds later something far below answers with a lamp
@@ -192,25 +194,26 @@ export class Director {
     a.level('screech', 0, 0.01); g.fade = g.fadeT = 1; g.frozenFeed = false; g.gfx.u.uFreeze.value = 0; this.hideFace(); g.tunnelT = 0; await this.wait(1.6);
   }
 
-  async part5() {
+  async part8() {
     const g = this.g, p = g.player, a = g.audio, w = g.well; g.fade = g.fadeT = 1; p.frozen = true; g.ui.hud(false); g.ui.objective(null); a.level('screech', 0); a.level('shepard', 0); a.level('drone', 0.12); a.cry.on = false; a.noBreath = false; g.stress = g.stressBase = 0.05; g.lampOn = true; g.hasLamp = true;
     // fourteen minutes and thirty-two seconds
     g.ui.novis(true); await this.wait(5); for (let i = 0; i < 8; i++) { a.play('heart2', { pos: g.cam.position.clone().add(V(0.3, 0.6, 0.2)), vol: 0.25 + i * 0.09, wet: 0.15 }); if (i === 3 || i === 6) a.play('crack', { vol: 0.5 + i * 0.05, wet: 0.2 }); await this.wait(0.74); } await this.wait(1.2); g.ui.novis(false);
     p.teleport('L', 9, 0.15, 0.8, w.yaw(9)); this.startWell(9, 0); g.fade = 1; g.fadeT = 0; g.pack = 0; g.ledOK = false; g.nag = false; g.lampPower = 0.55; g.lampDim = true; g.sig = 3; p.frozen = true; g.stress = 1; g.stressBase = 0.4; a.level('drone', 0.2); a.play('gasp', { vol: 1, wet: 0.3 });
     const n0 = 460; g.dispFn = k => n0 + (9 - k); // telemetry disagrees with the stairs
     for (let k = 1; k <= 9; k++) this.led(k, k === 9 ? -0.6 : rnd(-0.6, 0.6), rnd(1.25, 1.6), true);
-    const s = this.time, base = g.cam.position.clone(), tp = p.pos.clone(); p.cine = c => { const t = this.time - s, q = ss(1.2, 4.2, t); c.position.set(tp.x, tp.y + 0.16 + (p.eye - 0.16) * q + Math.sin(t * 6) * 0.02 * (1 - q), tp.z); c.rotation.set(0.35 * (1 - q) + Math.sin(t * 2) * 0.08 * (1 - q), p.aimY + 0.4 * (1 - q), 1.3 * (1 - q), 'YXZ'); }; await this.wait(4.3); p.cine = null; p.camP = p.aimP = 0; p.frozen = false; p.canRun = false;
-    await this.wait(1.2); await this.say('f01'); this.obj('o_choice');
+    const s = this.time, base = g.cam.position.clone(), tp = p.pos.clone(); p.cine = c => { const t = this.time - s, q = ss(1.2, 4.2, t); c.position.set(tp.x, tp.y + 0.16 + (p.eye - 0.16) * q + Math.sin(t * 6) * 0.02 * (1 - q), tp.z); c.rotation.set(0.35 * (1 - q) + Math.sin(t * 2) * 0.08 * (1 - q), p.aimY + 0.4 * (1 - q), 1.3 * (1 - q), 'YXZ'); }; await this.wait(4.3); p.cine = null; p.camP = p.aimP = 0; p.frozen = false; p.canRun = false; { const b = makeBlanket(); w.onLanding(9, -0.72, 0.85, 0, b.position); w.addProp(9, b); this.floorPage('n11', 9, -0.6, 0.8, 0.14); }
+    await this.wait(1.2); await this.say('f01'); this.obj('o_choice'); g.canCut = g.prog.pages.includes('n10');
     this.spawn((async () => { await this.wait(3); a.play('f02', { voice: true, pos: w.toWorld(10, -0.77, -S.H, S.L), vol: 0.75, wet: 0.5 }); g.ui.sub('child', LINES.f02[1], LINES.f02[2], 2.4); })());
     // lights die behind you, from whichever direction you came
-    let dark = 9, said = false; const child = await this.until(() => { const q = this.prog(); while (dark > 1 && q < dark - 0.75) { const l = g.leds.find(l => l.userData.k === dark); if (l && l.userData.v) { l.userData.set(0); a.play('click', { pos: l.position, vol: 0.45, wet: 0.8 }); a.play('step', { pos: l.position, vol: 0.35, wet: 0.8, delay: 0.5 }); } dark--; } if (q < 5.6 && !said) { said = true; this.spawn(this.say('f03')); g.stressBase = 0.6; } if (q > 9.6) return 2; if (q <= 0) return 1; });
-    return child === 2 ? this.endChild() : this.endKnock();
+    let dark = 9, said = false; const child = await this.until(() => { const q = this.prog(); while (dark > 1 && q < dark - 0.75) { const l = g.leds.find(l => l.userData.k === dark); if (l && l.userData.v) { l.userData.set(0); a.play('click', { pos: l.position, vol: 0.45, wet: 0.8 }); a.play('step', { pos: l.position, vol: 0.35, wet: 0.8, delay: 0.5 }); } dark--; } if (q < 5.6 && !said) { said = true; this.spawn(this.say('f03')); g.stressBase = 0.6; } if (g.flags.cut) return 3; if (q > 9.6) return 2; if (q <= 0) return 1; });
+    if (child === 3) return this.endDark(); if (child === 2) { g.canCut = false; return this.endChild(); }
+    try { await this.endKnock(); } catch (e) { if (e !== CUT) throw e; g.uses = []; await this.endDark(); }
   }
   async endKnock() {
     const g = this.g, p = g.player, a = g.audio, H = g.hall, dp = V(0, 1.35, -1.62); g.nag = false; g.stressBase = 0.45; p.gate = () => true; g.slit.visible = true; g.slitLevel = 1; g.leds.forEach(l => l.userData.set(0)); this.obj('o_knock'); g.sig = 3;
-    let n = 0; g.knockVol = 1; const it = this.use('u_knock', V(0, 1.4, -1.5), () => { g.knock(); n++; }, { once: false, r: 2, dot: 0.6 }); const far = { pos: V(0.3, 1.5, -3), wet: 0.05, vol: 1.7, lpf: 950, ref: 3, off: true }; let need = 0; const next = async (k, t = 9) => { need = n + k; const s = this.time; await this.until(() => n >= need || (n > 0 && this.time - s > t)); await this.wait(0.7); };
+    let n = 0; g.knockVol = 1; const it = this.use('u_knock', V(0, 1.4, -1.5), () => { g.knock(); n++; }, { once: false, r: 2, dot: 0.6 }); const far = { pos: V(0.3, 1.5, -3), wet: 0.05, vol: 1.7, lpf: 950, ref: 3, off: true }; let need = 0; const next = async (k, t = 9) => { need = n + k; const s = this.time; await this.until(() => g.flags.cut || n >= need || (n > 0 && this.time - s > t)); if (g.flags.cut) throw CUT; await this.wait(0.7); };
     // Control and Hale, heard through six centimetres of steel. Nobody is talking to you any more.
-    const thr = id => this.say(id, { ...far, vol: LINES[id][0] === 'doc' ? 0.6 : 1.7 }); await next(3, 1e9); g.slitShadow = 1; await thr('f04'); await next(2); await thr('f05'); await next(2); await thr('f06'); await this.wait(0.4); await thr('f07'); await next(1); await thr('f08'); g.slitShadow = 0; await next(3, 12); await thr('f09'); g.sig = 0; 
+    const thr = id => this.say(id, { ...far, vol: LINES[id][0] === 'doc' ? 0.6 : 1.7 }); await next(3, 1e9); g.slitShadow = 1; await thr('f04'); await next(2); await thr('f05'); await next(2); await thr('f06'); await this.wait(0.4); await thr('f07'); await next(1); await thr('f08'); g.slitShadow = 0; await next(3, 12); await thr('f09'); if (g.flags.cut) throw CUT; g.canCut = false; g.sig = 0; 
     for (let i = 1; i <= 6; i++) { await next(1, 3.5); a.play('foam', { pos: dp, vol: 0.9, rate: 0.8 + Math.random() * 0.3, lpf: 1500 }); a.play('knock', { pos: dp, vol: 0.25, rate: 1.7, lpf: 700, delay: 0.7 }); g.slitLevel = 1 - i / 6; g.knockVol = 1 - i * 0.13; a.muffle = i * 0.1; g.lampPower = 0.55 - i * 0.07; }
     g.slit.visible = false; this.obj(null); await next(2, 5); g.lampPower = 0; g.stressBase = 0.2; await this.wait(2.2); this.showFace(p.pos.clone().add(V(0, 1.5, 0)).add(g.cam.getWorldDirection(V()).setY(0).normalize().multiplyScalar(-0.7))); g.fadeT = 1; await this.wait(1.5); g.unuse(it); for (let i = 0; i < 4; i++) { a.play('knock', { vol: 0.4 - i * 0.08, lpf: 420 - i * 60, wet: 0 }); await this.wait(rnd(1.1, 1.9)); } a.muffle = 0; this.hideFace(); this.ending = 'knock';
   }
@@ -228,3 +231,5 @@ export class Director {
     { const s = this.time; await this.until(() => { const t = this.time - s; g.crt = 1.001 - ss(0.2, 2.6, t); g.cam.zoom = 1 + ss(0.2, 2.6, t) * 1.5; g.cam.updateProjectionMatrix(); return t > 2.9; }); } a.play('h04', { voice: true, vol: 1, wet: 0, bus: 'vox' }); g.ui.sub('child', LINES.h04[1], LINES.h04[2], 1.8); await this.wait(1.5); g.gfx.u.uFlash.value = 0; a.play('screech', { vol: 0.8, bus: 'scare', rate: 0.9 }); g.glitch = 1; await this.wait(0.28); g.fade = g.fadeT = 1; g.crt = 0; g.zoomT = 1; g.cam.zoom = 1; g.cam.updateProjectionMatrix(); g.frozenFeed = false; await this.wait(2.5); this.ending = 'child';
   }
 }
+
+Object.assign(Director.prototype, depth);

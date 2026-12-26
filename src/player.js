@@ -20,6 +20,7 @@ export class Player {
   move(dx, dz) {
     const p = this.pos; let nx = p.x + dx, nz = p.z + dz;
     if (this.zone === 'hall') {
+      if (this.annex) { const A = this.annex; if (A.walk(nx, nz)) { p.x = nx; p.z = nz; } else if (A.walk(nx, p.z)) p.x = nx; else if (A.walk(p.x, nz)) p.z = nz; p.y = 0; return; }
       const inFrame = nz > -1.98;
       if (inFrame && (!this.doorOpen || Math.abs(nx) > 0.3)) { if (p.z <= -1.98) nz = -1.98; else nx = clamp(nx, -0.3, 0.3); }
       if (nz > -1.55) { this.zone = 'L'; this.k = 0; } else { nx = clamp(nx, -1.02, 1.02); nz = Math.max(nz, -16.4); if (nx < -0.42 && nz > -3.85 && nz < -2.35) { if (p.x >= -0.42) nx = -0.42; else nz = p.z; } for (const b of this.bodies || []) { const ex = nx - b.x, ez = nz - b.z, d = Math.hypot(ex, ez); if (d < 0.5) { nx = b.x + ex / d * 0.5; nz = b.z + ez / d * 0.5; } } }
@@ -37,7 +38,7 @@ export class Player {
       if (u < 0) {
         const xl = k & 1 ? nx : -nx;
         if (k === 0 && xl < 0) u = 0; // no flight above ground level … (lane is walled)
-        else { const down = xl > 0; if (down && this.gate && this.gate(k)) { u = 0; } else { this.zone = 'F'; this.k = down ? k + 1 : k; this.stepIdx = -1; } }
+        else { const down = xl > 0; if (down ? this.gate?.(k) : this.gateUp?.(k)) { u = 0; } else { this.zone = 'F'; this.k = down ? k + 1 : k; this.stepIdx = -1; } }
         if (this.zone === 'F') nx = Math.sign(nx || 1) * clamp(Math.abs(nx), S.DIV + 0.24, S.OUT - 0.3);
       }
       p.x = nx; p.z = sd > 0 ? S.L + u : -u; p.y = -k * S.H; return;

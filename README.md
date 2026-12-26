@@ -9,7 +9,11 @@ Bạn là D-7714, người của lần Thám hiểm IV mà hồ sơ gốc ghi [D
 
 > Có âm thanh lớn đột ngột và hình ảnh nhấp nháy. Có thể giảm cả hai trong Cài đặt. Nên đeo tai nghe.
 
-- Phần mở đầu và 5 phần, 3 kết thúc
+- Phần mở đầu và 8 phần, 4 kết thúc
+- Chiếu nghỉ lặp lại: ghi nhớ chi tiết, phát hiện điểm sai để chọn đi xuống hay quay lên
+- Trốn trong bóng tối: tắt đèn, áp sát tường, nín thở khi nó đi ngang
+- Một hành lang để khám phá, có câu đố và camera giám sát
+- 11 trang tài liệu ẩn, có trang mở ra kết thúc thứ tư
 - Tiếng Việt và tiếng Anh, đổi ở menu hoặc Cài đặt (giọng nói tiếng Anh)
 - 4 mức đồ họa, tự chọn theo GPU, chạy được trên GPU tích hợp
 - Hình khối, vật liệu và hiệu ứng âm thanh đều sinh bằng mã
@@ -24,6 +28,7 @@ Bạn là D-7714, người của lần Thám hiểm IV mà hồ sơ gốc ghi [D
 | `E` / chuột trái | Tương tác, gắn đèn, gõ cửa |
 | `F` / chuột phải | Đèn pha |
 | `C` | Cúi |
+| `Space` (giữ) | Nín thở |
 | `1 2 3` | Trả lời |
 | `Tab` | Xem nhiệm vụ |
 | `Esc` | Tạm dừng |
@@ -46,7 +51,7 @@ npm run dev     # http://localhost:8087, thêm ?debug để có công cụ thử
 npm run build   # tạo dist/index.html, một tệp duy nhất, mở trực tiếp được
 ```
 
-`npm run voices` tạo lại giọng nói, chỉ chạy trên Windows và cần ffmpeg.
+`npm run voices` tạo giọng nói cho các câu còn thiếu (thêm `-- --all` để tạo lại hết), chỉ chạy trên Windows và cần ffmpeg.
 
 Mỗi lần đẩy lên `main`, GitHub Actions tự build và đưa bản mới lên nhánh `gh-pages`.
 

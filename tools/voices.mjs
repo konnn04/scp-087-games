@@ -1,4 +1,5 @@
 // Renders every line in src/story/lines.js to assets/voice/*.mp3.
+// Renders only missing files; pass --all to redo everything.
 // Offline: Windows built-in voices -> own DSP (whisper / child) -> ffmpeg radio chains.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -32,7 +33,9 @@ const FX = {
 
 // 1 ── batch synth through WinRT (OneCore voices)
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const jobs = Object.entries(LINES).map(([id, [who, en, , tts]]) => {
+const todo = Object.entries(LINES).filter(([id]) => process.argv.includes('--all') || !fs.existsSync(path.join(out, id + '.mp3')));
+if (!todo.length) { console.log('nothing to render'); process.exit(); }
+const jobs = todo.map(([id, [who, en, , tts]]) => {
   const c = CAST[who];
   return { id, voice: c.voice, ssml: `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US"><prosody rate="${c.rate}" pitch="${Math.round((c.pitch - 1) * 100)}%">${esc(tts || en)}</prosody></speak>` };
 });
@@ -99,7 +102,7 @@ function whisper(x, voiced = 0.12) {
   return y;
 }
 
-for (const [id, [who]] of Object.entries(LINES)) {
+for (const [id, [who]] of todo) {
   const raw = path.join(tmp, id + '.raw.wav'); let src = raw;
   if (who === 'd9884' || who === 'child') {
     src = path.join(tmp, id + '.dsp.wav');
