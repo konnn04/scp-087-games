@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "dev": "node tools/build.mjs --serve",
-    "voices": "node tools/voices.mjs"
+    "voices": "\".cache/tts/env/Scripts/python\" tools/voices.py"
   },
   "dependencies": {
     "three": "^0.184.0"
